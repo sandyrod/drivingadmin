@@ -102,4 +102,26 @@ class PackageController extends Controller
             'package' => $package->loadCount('students')->toDashboardArray(),
         ]);
     }
+
+    /**
+     * Active packages for the public website (newyorkdrivingschool.academy "Discount Packages" section).
+     */
+    public function publicIndex()
+    {
+        $packages = Package::where('is_active', true)
+            ->orderBy('price')
+            ->orderBy('name')
+            ->get()
+            ->map(fn ($p) => [
+                'name' => $p->name,
+                'description' => $p->description,
+                'lessons' => (int) $p->lessons,
+                'price' => (float) $p->price,
+            ]);
+
+        return response()->json([
+            'data' => $packages,
+            'lesson_minutes' => \App\Models\Lesson::SLOT_MINUTES,
+        ])->header('Cache-Control', 'public, max-age=300');
+    }
 }
