@@ -1,6 +1,6 @@
 @extends('layouts.app', ['isTabbed' => true])
 
-@section('title', 'NY Driving School - Dashboard Demo')
+@section('title', config('app.school_name') . ' - Dashboard')
 
 @section('content')
     @include('driving.panels-1')

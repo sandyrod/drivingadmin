@@ -3,11 +3,11 @@
     <div class="sidebar-brand p-6 border-b border-slate-800">
         <div class="flex items-center gap-3">
             <div class="brand-logo bg-amber-500 text-slate-950 p-2.5 rounded-lg font-black tracking-tighter text-xl flex items-center justify-center">
-                NYDS
+                NYDA
             </div>
             <div>
-                <h1 class="brand-name font-extrabold text-sm uppercase tracking-wider text-amber-500">NY Driving</h1>
-                <p class="brand-sub text-xs text-slate-400">School & Academy</p>
+                <h1 class="brand-name font-extrabold text-sm uppercase tracking-wider text-amber-500">New York</h1>
+                <p class="brand-sub text-xs text-slate-400">Driving Academy</p>
             </div>
         </div>
     </div>

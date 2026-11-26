@@ -220,7 +220,7 @@ class RoadTestAndScheduleTest extends TestCase
         ]);
 
         $this->get("/students/{$student->id}/invoice")->assertOk()
-            ->assertSee('NY Driving Academy')
+            ->assertSee('New York Driving Academy')
             ->assertSee('INV-' . str_pad($student->id, 4, '0', STR_PAD_LEFT))
             ->assertSee($student->package)
             ->assertSee('Pago inicial (inscripción)')
@@ -230,7 +230,7 @@ class RoadTestAndScheduleTest extends TestCase
             ->assertDontSee('School');
 
         $this->get("/payments/{$payment->id}/receipt")->assertOk()
-            ->assertSee('NY Driving Academy')
+            ->assertSee('New York Driving Academy')
             ->assertSee('Payment:')
             ->assertSee('Balance:')
             ->assertSee('#1976d2', false)

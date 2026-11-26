@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Página de Prueba - NY Driving School')
+@section('title', 'Página de Prueba - ' . config('app.school_name'))
 
 @section('section-pre-title', 'Módulo de Pruebas')
 @section('section-title', 'Pantalla de Prueba de Diseño')

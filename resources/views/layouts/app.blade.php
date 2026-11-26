@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'NY Driving School - Dashboard')</title>
+    <title>@yield('title', config('app.school_name') . ' - Dashboard')</title>
     
     @include('partials.theme-head')
     @stack('styles')

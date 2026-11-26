@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
-    <title>{{ __('Iniciar sesión') }} - NY Driving School</title>
+    <title>{{ __('Iniciar sesión') }} - {{ config('app.school_name') }}</title>
 
     @include('partials.theme-head')
 </head>
@@ -16,11 +16,11 @@
     <header class="app-header sidebar-brand bg-slate-900 border-b border-slate-800 px-6 py-4 flex items-center justify-between">
         <div class="flex items-center gap-3">
             <div class="brand-logo bg-amber-500 text-slate-950 px-2 py-1.5 rounded-lg font-black tracking-tighter text-base">
-                NYDS
+                NYDA
             </div>
             <div>
-                <h1 class="brand-name font-extrabold text-sm uppercase tracking-wider text-amber-500">NY Driving</h1>
-                <p class="brand-sub text-xs text-slate-400">School & Academy</p>
+                <h1 class="brand-name font-extrabold text-sm uppercase tracking-wider text-amber-500">New York</h1>
+                <p class="brand-sub text-xs text-slate-400">Driving Academy</p>
             </div>
         </div>
 
@@ -91,7 +91,7 @@
                 </form>
             </div>
 
-            <p class="text-center text-xs text-slate-500 mt-6">&copy; {{ date('Y') }} NY Driving School & Academy</p>
+            <p class="text-center text-xs text-slate-500 mt-6">&copy; {{ date('Y') }} {{ config('app.school_name') }}</p>
         </div>
     </main>
 

@@ -1,6 +1,6 @@
-{{-- Printable documents (invoice, payment receipt): blue and white, NY Driving Academy branding --}}
+{{-- Printable documents (invoice, payment receipt): blue and white, New York Driving Academy branding --}}
 @php
-    $schoolName = config('app.school_name', 'NY Driving Academy');
+    $schoolName = config('app.school_name', 'New York Driving Academy');
     $schoolAddress = config('app.school_address') ?: '123 Main St, Queens, NY 11101';
 @endphp
 <!DOCTYPE html>
