@@ -834,5 +834,15 @@
     "Haz clic en un espacio libre para elegir día, hora e instructor.": "Haz clic en un espacio libre para elegir día, hora e instructor.",
     "Horario": "Horario",
     "Clase #:n": "Clase #:n",
-    ":i de :n": ":i de :n"
+    ":i de :n": ":i de :n",
+    "A - Estudiante": "A - Estudiante",
+    "B - Teléfono": "B - Teléfono",
+    "C - Plan": "C - Plan",
+    "D - Costo": "D - Costo",
+    "E - Abonado": "E - Abonado",
+    "F - Deuda": "F - Deuda",
+    "G - Transmisión": "G - Transmisión",
+    "I - ID": "I - ID",
+    "J - Contrato": "J - Contrato",
+    "K - Fecha Reg": "K - Fecha Reg"
 }

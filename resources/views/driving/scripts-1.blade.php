@@ -82,8 +82,18 @@
             if (removeBtn) removeBtn.classList.add('hidden');
         }
 
+        // Screen open in this browser tab (main tab, student page, sub-tabs): restored on refresh
+        function rememberView(key, value) {
+            try {
+                if (value === null || value === undefined) sessionStorage.removeItem(key);
+                else sessionStorage.setItem(key, value);
+            } catch (e) {}
+        }
+
         function switchTab(tabId, isEditing = false) {
             window.currentTab = tabId;   // kept when the language is switched
+            rememberView('nyds-tab', tabId);
+            if (tabId !== 'inscripcion' || !isEditing) rememberView('nyds-student', null);
             // Hide all views
             document.getElementById('view-dashboard').classList.add('hidden');
             document.getElementById('view-inscripcion').classList.add('hidden');
@@ -467,7 +477,7 @@
                         }
                         showToast(__('¡Estudiante :name actualizado con éxito en la Base de Datos!', { name: student.name }), "success");
                     } else {
-                        students.push(student);
+                        students.unshift(student);   // newest first
                         showToast(__('¡Estudiante :name registrado con éxito en la Base de Datos!', { name: student.name }), "success");
                     }
 

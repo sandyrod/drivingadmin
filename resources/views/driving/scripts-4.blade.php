@@ -901,11 +901,17 @@
                 document.getElementById('instructor-submit-btn-icon').className = "fa-solid fa-save";
             });
 
-            // Coming back from the ES / EN switch: reopen the tab that was open
+            // Page refreshed (or ES / EN switch): reopen the screen that was open in this browser tab
             try {
                 const tab = sessionStorage.getItem('nyds-tab');
-                sessionStorage.removeItem('nyds-tab');
-                if (tab && tab !== 'dashboard' && document.getElementById(`view-${tab}`)) switchTab(tab);
+                const studentId = Number(sessionStorage.getItem('nyds-student'));
+                const sheet = sessionStorage.getItem('nyds-sheet');
+                if (tab === 'inscripcion' && studentId && students.some(s => s.db_id === studentId)) {
+                    openStudentProfile(studentId, sessionStorage.getItem('nyds-sftab') || 'profile');
+                } else if (tab && tab !== 'dashboard' && document.getElementById(`view-${tab}`)) {
+                    switchTab(tab);
+                    if (tab === 'sheets-db' && sheet && typeof switchSheetTab === 'function') switchSheetTab(sheet);
+                }
             } catch (e) {}
 
             document.getElementById('vehicle-form').addEventListener('reset', () => {

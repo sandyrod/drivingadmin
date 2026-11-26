@@ -30,7 +30,9 @@ class StudentController extends Controller
             'packageModel',
             'notes.user',
             'charges',
-        ])->withSum(['lessons as used_minutes' => fn ($q) => $q->usingPackage()], 'duration_minutes')->get();
+        ])->withSum(['lessons as used_minutes' => fn ($q) => $q->usingPackage()], 'duration_minutes')
+            ->orderByDesc('id')   // newest students first
+            ->get();
 
         // Map database records to the exact structure expected by the JS dashboard
         $students = $dbStudents->map(fn ($s) => $s->toDashboardArray((int) $s->used_minutes));

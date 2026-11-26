@@ -1,5 +1,6 @@
         function switchSheetTab(tabKey) {
             activeSheetTab = tabKey;
+            rememberView('nyds-sheet', tabKey);
 
             document.querySelectorAll('.sheet-tab').forEach(btn => {
                 btn.className = "sheet-tab px-3 py-1.5 rounded text-xs font-bold transition text-slate-400 hover:text-slate-100";
@@ -288,23 +289,20 @@
                     { id: 'transmission', label: __('Transmisión'), value: s => s.transmission, format: o => __(o) },
                 ],
                 columns: [
-                    { label: __('A - ID'), value: s => s.id, sortValue: s => s.db_id },
-                    { label: __('B - Contrato'), value: s => s.contract_number },
-                    { label: __('C - Fecha Reg'), value: s => s.date },
-                    { label: __('D - Estudiante'), value: s => s.name },
-                    { label: __('E - Teléfono'), value: s => s.phone },
-                    { label: __('F - Plan'), value: s => s.plan },
-                    { label: __('G - Costo'), value: s => s.cost },
-                    { label: __('H - Abonado'), value: s => s.paid },
-                    { label: __('I - Deuda'), value: s => s.debt },
-                    { label: __('J - Transmisión'), value: s => s.transmission },
-                    { label: __('K - Estatus'), value: s => s.status },
+                    { label: __('A - Estudiante'), value: s => s.name },
+                    { label: __('B - Teléfono'), value: s => s.phone },
+                    { label: __('C - Plan'), value: s => s.plan },
+                    { label: __('D - Costo'), value: s => s.cost },
+                    { label: __('E - Abonado'), value: s => s.paid },
+                    { label: __('F - Deuda'), value: s => s.debt },
+                    { label: __('G - Transmisión'), value: s => s.transmission },
+                    { label: __('H - Estatus'), value: s => s.status },
+                    { label: __('I - ID'), value: s => s.id, sortValue: s => s.db_id },
+                    { label: __('J - Contrato'), value: s => s.contract_number },
+                    { label: __('K - Fecha Reg'), value: s => s.date },
                     { label: __('Acción'), thClass: 'px-4 py-3' },
                 ],
                 row: s => `
-                        <td class="${SHEET_TD} text-amber-500 font-bold">${s.id}</td>
-                        <td class="${SHEET_TD} text-slate-300">${esc(s.contract_number || '—')}</td>
-                        <td class="${SHEET_TD} text-slate-400">${esc(s.date)}</td>
                         <td class="${SHEET_TD} text-slate-100 font-semibold"><button type="button" onclick="openStudentProfile(${s.db_id})" class="hover:text-amber-500 hover:underline text-left">${esc(s.name)}</button></td>
                         <td class="${SHEET_TD} text-slate-400">${esc(s.phone)}</td>
                         <td class="${SHEET_TD} text-slate-400">${esc(s.plan)}</td>
@@ -315,6 +313,9 @@
                         <td class="${SHEET_TD}">
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === 'Al Día' ? 'bg-green-500/10 text-green-400' : 'bg-amber-500/10 text-amber-500'}">${esc(__(s.status))}</span>
                         </td>
+                        <td class="${SHEET_TD} text-amber-500 font-bold">${s.id}</td>
+                        <td class="${SHEET_TD} text-slate-300">${esc(s.contract_number || '—')}</td>
+                        <td class="${SHEET_TD} text-slate-400">${esc(s.date)}</td>
                         <td class="px-4 py-2.5 text-center space-x-1 whitespace-nowrap">
                             <button onclick="openStudentProfile(${s.db_id})" class="bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500 hover:text-slate-950 px-2 py-1 rounded text-[10px] font-bold transition" title="${__('Ver ficha completa')}">
                                 <i class="fa-solid fa-eye"></i>
@@ -570,6 +571,7 @@
             if (!student) return;
 
             editingStudentId = student.db_id;
+            rememberView('nyds-student', student.db_id);
 
             // Pre-fill form fields
             document.getElementById('stu-contract-number').value = student.contract_number || '';

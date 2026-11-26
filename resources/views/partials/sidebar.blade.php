@@ -24,6 +24,13 @@
                     'label' => 'Dashboard Principal'
                 ],
                 [
+                    'id' => 'sheets-db',
+                    'route' => 'sheets-db',
+                    'path' => 'sheets-db',
+                    'icon' => 'fa-solid fa-table-cells',
+                    'label' => 'Simulador de Google Sheets'
+                ],
+                [
                     'id' => 'inscripcion',
                     'route' => 'inscripcion',
                     'path' => 'inscripcion',
@@ -78,13 +85,6 @@
                     'path' => 'encuesta',
                     'icon' => 'fa-solid fa-star-half-stroke',
                     'label' => 'Encuesta de Servicio'
-                ],
-                [
-                    'id' => 'sheets-db',
-                    'route' => 'sheets-db',
-                    'path' => 'sheets-db',
-                    'icon' => 'fa-solid fa-table-cells',
-                    'label' => 'Simulador de Google Sheets'
                 ],
                 [
                     'id' => 'apps-script',

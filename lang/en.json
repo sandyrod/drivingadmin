@@ -834,5 +834,15 @@
     "Haz clic en un espacio libre para elegir día, hora e instructor.": "Click a free slot to choose the day, time and instructor.",
     "Horario": "Time",
     "Clase #:n": "Lesson #:n",
-    ":i de :n": ":i of :n"
+    ":i de :n": ":i of :n",
+    "A - Estudiante": "A - Student",
+    "B - Teléfono": "B - Phone",
+    "C - Plan": "C - Plan",
+    "D - Costo": "D - Cost",
+    "E - Abonado": "E - Paid",
+    "F - Deuda": "F - Balance",
+    "G - Transmisión": "G - Transmission",
+    "I - ID": "I - ID",
+    "J - Contrato": "J - Contract",
+    "K - Fecha Reg": "K - Reg. Date"
 }

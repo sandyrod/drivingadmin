@@ -154,6 +154,7 @@
 
         function switchStudentFormTab(tab) {
             if (tab !== 'profile' && !getEditingStudent()) tab = 'profile';
+            rememberView('nyds-sftab', tab);
             ['profile', 'lessons', 'payments', 'ledger', 'notes'].forEach(t => {
                 document.getElementById(`sf-tab-${t}`).classList.toggle('hidden', t !== tab);
             });
