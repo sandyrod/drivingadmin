@@ -333,8 +333,8 @@
             active.forEach(p => {
                 const opt = document.createElement('option');
                 opt.value = p.name;
-                opt.dataset.price = p.price;
-                opt.textContent = `${p.name} — ${p.lessons ? lessonsText(p.lessons * LESSON_MINUTES) : __('sin clases de manejo')} - $${p.price}`;
+                opt.dataset.price = p.current_price;
+                opt.textContent = `${p.name} — ${p.lessons ? lessonsText(p.lessons * LESSON_MINUTES) : __('sin clases de manejo')} - $${p.current_price}`;
                 select.appendChild(opt);
             });
 

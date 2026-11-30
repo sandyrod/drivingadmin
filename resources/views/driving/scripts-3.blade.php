@@ -830,7 +830,7 @@
             if (!student.package_id) {
                 const activePackages = packages.filter(p => p.is_active);
                 const options = activePackages.map(p =>
-                    `<option value="${p.id}">${esc(p.name)} — ${p.lessons ? lessonsText(p.lessons * LESSON_MINUTES) : __('sin manejo')} — $${p.price}</option>`).join('');
+                    `<option value="${p.id}">${esc(p.name)} — ${p.lessons ? lessonsText(p.lessons * LESSON_MINUTES) : __('sin manejo')} — $${p.current_price}</option>`).join('');
                 if (!activePackages.length) {
                     panel.innerHTML = `
                         <div class="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-2">
@@ -899,7 +899,7 @@
             if (!student || !packageId) return;
 
             const pkg = packages.find(p => p.id == packageId);
-            if (!confirm(__('¿Asignar ":package" a :name?', { package: pkg.name, name: student.name }) + '\n' + __('Costo del plan: $:price', { price: pkg.price }))) return;
+            if (!confirm(__('¿Asignar ":package" a :name?', { package: pkg.name, name: student.name }) + '\n' + __('Costo del plan: $:price', { price: pkg.current_price }))) return;
 
             const btn = document.getElementById('lesson-assign-btn');
             btn.disabled = true;

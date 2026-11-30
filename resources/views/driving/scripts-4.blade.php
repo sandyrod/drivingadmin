@@ -693,6 +693,30 @@
                 : __('Sin clases de manejo (por ejemplo, un curso teórico).');
         }
 
+        // Show the fields that depend on a checkbox (group, badge text, special price)
+        function updatePackageFormSections() {
+            const featured = document.getElementById('pkg-featured').checked;
+            const individual = document.getElementById('pkg-individual').checked;
+            const onSale = document.getElementById('pkg-on-sale').checked;
+            document.getElementById('pkg-group-field').classList.toggle('hidden', !individual);
+            document.getElementById('pkg-badge-field').classList.toggle('hidden', !(featured || onSale));
+            document.getElementById('pkg-sale-fields').classList.toggle('hidden', !onSale);
+            document.getElementById('pkg-sale-price').required = onSale;
+
+            // Groups already used, as suggestions
+            const groups = [...new Set(packages.map(p => p.service_group).filter(Boolean))].sort();
+            document.getElementById('pkg-group-options').innerHTML = groups.map(g => `<option value="${esc(g)}"></option>`).join('');
+        }
+
+        // Special price state today: active, scheduled (starts later), expired or off
+        function packageSaleState(p) {
+            if (!p.is_on_sale || p.sale_price === null) return 'off';
+            const today = todayLocal();
+            if (p.sale_starts_on && p.sale_starts_on > today) return 'scheduled';
+            if (p.sale_ends_on && p.sale_ends_on < today) return 'expired';
+            return 'active';
+        }
+
         function resetPackageForm() {
             editingPackageId = null;
             document.getElementById('package-form').reset();
@@ -702,6 +726,7 @@
             document.getElementById('package-edit-banner').classList.add('hidden');
             document.getElementById('pkg-existing-buyers').classList.add('hidden');
             updatePackageDurationHint();
+            updatePackageFormSections();
         }
 
         function editPackage(id) {
@@ -714,7 +739,18 @@
             document.getElementById('pkg-lessons').value = pkg.lessons;
             document.getElementById('pkg-price').value = pkg.price;
             document.getElementById('pkg-active').checked = pkg.is_active;
+            document.getElementById('pkg-landing').checked = pkg.show_on_landing;
+            document.getElementById('pkg-order').value = pkg.sort_order;
+            document.getElementById('pkg-featured').checked = pkg.is_featured;
+            document.getElementById('pkg-badge').value = pkg.badge_text || '';
+            document.getElementById('pkg-individual').checked = pkg.is_individual_service;
+            document.getElementById('pkg-group').value = pkg.service_group || '';
+            document.getElementById('pkg-on-sale').checked = pkg.is_on_sale;
+            document.getElementById('pkg-sale-price').value = pkg.sale_price ?? '';
+            document.getElementById('pkg-sale-start').value = pkg.sale_starts_on || '';
+            document.getElementById('pkg-sale-end').value = pkg.sale_ends_on || '';
             updatePackageDurationHint();
+            updatePackageFormSections();
 
             document.getElementById('package-form-title').textContent = __('Editar Paquete');
             document.getElementById('package-form-icon').className = 'fa-solid fa-pen-to-square text-amber-500';
@@ -756,6 +792,16 @@
                 lessons: parseInt(document.getElementById('pkg-lessons').value, 10),
                 price: parseFloat(document.getElementById('pkg-price').value),
                 is_active: document.getElementById('pkg-active').checked,
+                show_on_landing: document.getElementById('pkg-landing').checked,
+                sort_order: parseInt(document.getElementById('pkg-order').value, 10) || 0,
+                is_featured: document.getElementById('pkg-featured').checked,
+                badge_text: document.getElementById('pkg-badge').value.trim() || null,
+                is_individual_service: document.getElementById('pkg-individual').checked,
+                service_group: document.getElementById('pkg-group').value.trim() || null,
+                is_on_sale: document.getElementById('pkg-on-sale').checked,
+                sale_price: document.getElementById('pkg-sale-price').value === '' ? null : parseFloat(document.getElementById('pkg-sale-price').value),
+                sale_starts_on: document.getElementById('pkg-sale-start').value || null,
+                sale_ends_on: document.getElementById('pkg-sale-end').value || null,
             };
 
             const editing = editingPackageId !== null;
@@ -805,6 +851,25 @@
                 .catch(err => showToast(err.message, 'warning'));
         }
 
+        // YYYY-MM-DD -> MM/DD/YYYY
+        function pkgDate(ymd) { const [y, m, d] = ymd.split('-'); return `${m}/${d}/${y}`; }
+
+        // Website / special-price labels shown under the package name
+        function packageChips(p) {
+            const chip = (cls, icon, text) => `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${cls}"><i class="fa-solid ${icon}"></i>${esc(text)}</span>`;
+            const chips = [];
+            if (p.sort_order) chips.push(chip('bg-slate-800 text-slate-400', 'fa-arrow-down-1-9', __('Orden :n', { n: p.sort_order })));
+            if (!p.show_on_landing) chips.push(chip('bg-slate-800 text-slate-500', 'fa-eye-slash', __('Oculto en la web')));
+            if (p.is_featured) chips.push(chip('bg-amber-500/10 text-amber-500', 'fa-star', p.badge_text || __('Destacado')));
+            if (p.is_individual_service) chips.push(chip('bg-sky-500/10 text-sky-400', 'fa-list', p.service_group || __('Servicio individual')));
+            const sale = packageSaleState(p);
+            const until = p.sale_ends_on ? ' ' + __('hasta :date', { date: pkgDate(p.sale_ends_on) }) : '';
+            if (sale === 'active') chips.push(chip('bg-emerald-500/10 text-emerald-400', 'fa-tag', __('Oferta') + until));
+            if (sale === 'scheduled') chips.push(chip('bg-violet-500/10 text-violet-400', 'fa-clock', __('Oferta desde :date', { date: pkgDate(p.sale_starts_on) })));
+            if (sale === 'expired') chips.push(chip('bg-slate-800 text-slate-500', 'fa-tag', __('Oferta vencida')));
+            return chips.length ? `<span class="flex flex-wrap gap-1 mt-1">${chips.join('')}</span>` : '';
+        }
+
         function renderPackagesTable() {
             // Recount buyers from the loaded students (stays right after enrollments/assignments)
             packages.forEach(p => { p.students_count = students.filter(s => s.package_id === p.id).length; });
@@ -837,6 +902,7 @@
                     <td class="px-4 py-3">
                         <span class="font-semibold text-slate-100">${esc(p.name)}</span>
                         ${p.description ? `<span class="block text-[11px] text-slate-500">${esc(p.description)}</span>` : ''}
+                        ${packageChips(p)}
                     </td>
                     <td class="px-4 py-3 text-center whitespace-nowrap">
                         ${p.lessons
@@ -844,7 +910,9 @@
                             : `<span class="text-xs text-slate-500">${__('Sin manejo')}</span>`}
                     </td>
                     <td class="px-4 py-3 text-right font-bold font-mono whitespace-nowrap ${p.price > 0 ? 'text-emerald-400' : 'text-red-400'}">
-                        ${p.price > 0 ? '$' + p.price.toFixed(2) : __('Sin precio')}
+                        ${p.sale_active
+                            ? `<span class="block text-[11px] text-slate-500 line-through">$${p.price.toFixed(2)}</span>$${p.current_price.toFixed(2)}`
+                            : (p.price > 0 ? '$' + p.price.toFixed(2) : __('Sin precio'))}
                     </td>
                     <td class="px-4 py-3 text-center text-slate-400">${p.students_count}</td>
                     <td class="px-4 py-3">

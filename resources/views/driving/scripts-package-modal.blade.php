@@ -21,7 +21,7 @@
             document.getElementById('pkm-print').checked = true;
             document.getElementById('pkm-student').textContent = `${student.id} · ${student.name}`;
             document.getElementById('pkm-package').innerHTML = active.map(p =>
-                `<option value="${p.id}">${esc(p.name)} — ${p.lessons ? lessonsText(p.lessons * LESSON_MINUTES) : __('sin clases de manejo')} - ${money(p.price)}</option>`
+                `<option value="${p.id}">${esc(p.name)} — ${p.lessons ? lessonsText(p.lessons * LESSON_MINUTES) : __('sin clases de manejo')} - ${money(p.current_price)}</option>`
             ).join('');
             const date = document.getElementById('pkm-date');
             date.value = todayLocal();
@@ -54,7 +54,7 @@
                 return;
             }
             const additional = !!student.package_id;
-            const cost = additional ? student.cost + pkg.price : pkg.price;
+            const cost = additional ? student.cost + pkg.current_price : pkg.current_price;
             const debt = Math.max(0, Math.round((cost - student.paid) * 100) / 100);
             const row = (label, value, cls = 'text-slate-200') =>
                 `<div class="flex justify-between gap-3"><span class="text-slate-500">${label}</span><span class="font-bold ${cls}">${value}</span></div>`;
@@ -63,7 +63,7 @@
                 <p class="text-slate-300 mb-1.5">${additional
                     ? __('Se agrega como paquete adicional, con su propia factura.')
                     : __('El estudiante no tiene paquete: este será su paquete de inscripción.')}</p>
-                ${row(__('Cargo'), money(pkg.price))}
+                ${row(__('Cargo'), money(pkg.current_price) + (pkg.sale_active ? ' ' + __('(oferta)') : ''))}
                 ${pkg.lessons ? row(__('Clases'), '+' + lessonsText(pkg.lessons * LESSON_MINUTES), 'text-amber-500') : ''}
                 ${row(__('Saldo actual'), money(student.debt), student.debt > 0 ? 'text-red-500' : 'text-green-500')}
                 ${row(__('Saldo después'), money(debt), debt > 0 ? 'text-red-500' : 'text-green-500')}`;

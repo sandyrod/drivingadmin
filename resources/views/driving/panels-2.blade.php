@@ -336,6 +336,74 @@
                         {{ __('Disponible para la venta (activo)') }}
                     </label>
 
+                    <!-- Website (landing) options -->
+                    <div class="rounded-xl border border-slate-800 bg-slate-950/50 p-4 space-y-3">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2"><i class="fa-solid fa-globe text-amber-500"></i> {{ __('Página principal') }}</p>
+                        <label class="flex items-center gap-2 text-sm text-slate-300 select-none cursor-pointer">
+                            <input type="checkbox" id="pkg-landing" checked class="w-4 h-4 accent-amber-500">
+                            {{ __('Visible en la página principal') }}
+                        </label>
+                        <div>
+                            <label for="pkg-order" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">{{ __('Orden') }}</label>
+                            <input type="number" id="pkg-order" min="0" max="9999" step="1" value="0"
+                                class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 text-slate-100 focus:outline-none focus:border-amber-500 transition text-sm placeholder-slate-600">
+                            <p class="text-[11px] text-slate-500 mt-1">{{ __('Posición en la página: el número menor aparece primero. Con el mismo número se ordenan por precio.') }}</p>
+                        </div>
+                        <label class="flex items-center gap-2 text-sm text-slate-300 select-none cursor-pointer">
+                            <input type="checkbox" id="pkg-featured" class="w-4 h-4 accent-amber-500" onchange="updatePackageFormSections()">
+                            {{ __('Producto destacado') }}
+                        </label>
+                        <label class="flex items-center gap-2 text-sm text-slate-300 select-none cursor-pointer">
+                            <input type="checkbox" id="pkg-individual" class="w-4 h-4 accent-amber-500" onchange="updatePackageFormSections()">
+                            {{ __('Servicio individual') }}
+                        </label>
+                        <div id="pkg-group-field" class="hidden">
+                            <label for="pkg-group" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">{{ __('Grupo') }}</label>
+                            <input type="text" id="pkg-group" maxlength="60" list="pkg-group-options"
+                                class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 text-slate-100 focus:outline-none focus:border-amber-500 transition text-sm placeholder-slate-600"
+                                placeholder="{{ __('Ej: Driving Lessons') }}">
+                            <datalist id="pkg-group-options"></datalist>
+                            <p class="text-[11px] text-slate-500 mt-1">{{ __('Los servicios del mismo grupo se muestran juntos en una tarjeta.') }}</p>
+                        </div>
+                        <div id="pkg-badge-field" class="hidden">
+                            <label for="pkg-badge" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">{{ __('Texto del recuadro') }}</label>
+                            <input type="text" id="pkg-badge" maxlength="40"
+                                class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 text-slate-100 focus:outline-none focus:border-amber-500 transition text-sm placeholder-slate-600"
+                                placeholder="Most Popular">
+                            <p class="text-[11px] text-slate-500 mt-1">{{ __('Aparece arriba de la tarjeta. Vacío: "Most Popular" si es destacado o "Special Offer" si está en oferta.') }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Special price -->
+                    <div class="rounded-xl border border-slate-800 bg-slate-950/50 p-4 space-y-3">
+                        <label class="flex items-center gap-2 text-sm text-slate-300 select-none cursor-pointer">
+                            <input type="checkbox" id="pkg-on-sale" class="w-4 h-4 accent-amber-500" onchange="updatePackageFormSections()">
+                            <span class="font-semibold"><i class="fa-solid fa-tag text-amber-500"></i> {{ __('En oferta (precio especial)') }}</span>
+                        </label>
+                        <div id="pkg-sale-fields" class="hidden space-y-3">
+                            <div>
+                                <label for="pkg-sale-price" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">{{ __('Precio especial') }} <span class="text-amber-500">*</span></label>
+                                <div class="relative">
+                                    <span class="absolute left-3.5 top-2.5 text-slate-500 text-sm">$</span>
+                                    <input type="number" id="pkg-sale-price" min="0" max="99999.99" step="0.01"
+                                        class="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-2.5 text-slate-100 focus:outline-none focus:border-amber-500 transition text-sm placeholder-slate-600"
+                                        placeholder="0.00">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label for="pkg-sale-start" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">{{ __('Desde') }}</label>
+                                    <input type="date" id="pkg-sale-start" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 text-slate-100 focus:outline-none focus:border-amber-500 transition text-sm placeholder-slate-600">
+                                </div>
+                                <div>
+                                    <label for="pkg-sale-end" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">{{ __('Hasta') }}</label>
+                                    <input type="date" id="pkg-sale-end" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 text-slate-100 focus:outline-none focus:border-amber-500 transition text-sm placeholder-slate-600">
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-slate-500">{{ __('Sin fechas, la oferta aplica hasta que la desmarques. Mientras esté vigente, también es el precio que se cobra al asignar el paquete.') }}</p>
+                        </div>
+                    </div>
+
                     <div id="pkg-existing-buyers" class="hidden rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs text-slate-400 flex gap-2">
                         <i class="fa-solid fa-circle-info text-amber-500 mt-0.5"></i>
                         <span id="pkg-existing-buyers-text"></span>

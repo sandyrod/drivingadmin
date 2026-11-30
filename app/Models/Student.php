@@ -167,7 +167,7 @@ class Student extends Model
     {
         $extraAmount = $this->exists ? (float) $this->charges()->sum('amount') : 0;
         $extraLessons = $this->exists ? (int) $this->charges()->sum('lessons') : 0;
-        $total = (float) $package->price + $extraAmount;
+        $total = $package->currentPrice() + $extraAmount;
         $debt = max(0, $total - (float) $this->paid_amount);
 
         $this->fill([
@@ -190,12 +190,12 @@ class Student extends Model
             'package_id' => $package->id,
             'description' => $package->name,
             'lessons' => $package->lessons,
-            'amount' => $package->price,
+            'amount' => $package->currentPrice(),
             'charge_date' => $date,
             'notes' => $notes,
         ]);
 
-        $this->plan_cost = (float) $this->plan_cost + (float) $package->price;
+        $this->plan_cost = (float) $this->plan_cost + (float) $charge->amount;
         $this->package_lessons = (int) $this->package_lessons + (int) $package->lessons;
         $this->debt_amount = max(0, (float) $this->plan_cost - (float) $this->paid_amount);
         $this->status = $this->debt_amount > 0 ? 'active' : 'al_dia';
