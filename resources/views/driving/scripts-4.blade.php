@@ -851,6 +851,16 @@
                 .catch(err => showToast(err.message, 'warning'));
         }
 
+        // Copy a public price list link (to paste in WhatsApp, email...)
+        function copyPriceListLink(url) {
+            const done = () => showToast(__('Link copiado. Ya lo puedes enviar al cliente.'), 'success');
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(url).then(done).catch(() => window.prompt(__('Copia el link:'), url));
+            } else {
+                window.prompt(__('Copia el link:'), url);
+            }
+        }
+
         // YYYY-MM-DD -> MM/DD/YYYY
         function pkgDate(ymd) { const [y, m, d] = ymd.split('-'); return `${m}/${d}/${y}`; }
 

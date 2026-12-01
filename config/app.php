@@ -85,6 +85,10 @@ return [
     // Where lessons start (shown in the calendar event). Optional.
     'school_address' => env('SCHOOL_ADDRESS'),
 
+    // Contact shown on the public price lists. Optional.
+    'school_phone' => env('SCHOOL_PHONE', '(929) 712-1057'),
+    'school_website' => env('SCHOOL_WEBSITE', 'https://newyorkdrivingschool.academy'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

@@ -64,9 +64,12 @@
             {{ __('Imprimir / Guardar PDF') }}
         </button>
         @yield('extra_buttons')
+        {{-- Public pages (price lists) are opened from a shared link: nothing to close --}}
+        @sectionMissing('public')
         <button onclick="window.close()" class="bg-white border border-brand/30 text-brand hover:bg-brand-light font-semibold px-6 py-2.5 rounded-xl text-sm transition">
             {{ __('Cerrar') }}
         </button>
+        @endif
     </div>
 
     @yield('scripts')

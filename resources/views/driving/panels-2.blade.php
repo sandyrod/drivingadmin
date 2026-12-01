@@ -427,6 +427,26 @@
                 </div>
                 <p class="text-xs text-slate-500 mb-4">{{ __('Los cambios de precio o de clases solo aplican a las nuevas compras. Los estudiantes que ya compraron un paquete conservan el precio y las clases que pagaron.') }}</p>
 
+                <!-- Public price lists (links to send to customers) -->
+                <div class="mb-4 rounded-xl border border-slate-800 bg-slate-950/50 p-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                        <i class="fa-solid fa-share-nodes text-amber-500"></i> {{ __('Listas para clientes') }}
+                    </span>
+                    @foreach ([['route' => 'prices.packages', 'label' => __('Paquetes activos'), 'icon' => 'fa-boxes-stacked'], ['route' => 'prices.services', 'label' => __('Servicios activos'), 'icon' => 'fa-list']] as $list)
+                        <span class="inline-flex rounded-lg overflow-hidden border border-amber-500/30 text-xs font-bold">
+                            <a href="{{ route($list['route']) }}" target="_blank" rel="noopener" title="{{ __('Abrir') }}"
+                                class="px-3 py-1.5 bg-amber-500/10 text-amber-500 hover:bg-amber-500 hover:text-slate-950 transition flex items-center gap-1.5">
+                                <i class="fa-solid {{ $list['icon'] }}"></i> {{ $list['label'] }}
+                            </a>
+                            <button type="button" onclick="copyPriceListLink('{{ route($list['route']) }}')" title="{{ __('Copiar link') }}"
+                                class="px-2.5 py-1.5 border-l border-amber-500/30 text-amber-500 hover:bg-amber-500 hover:text-slate-950 transition">
+                                <i class="fa-solid fa-link"></i>
+                            </button>
+                        </span>
+                    @endforeach
+                    <span class="text-[11px] text-slate-500 w-full">{{ __('Cualquier persona con el link puede verlas y descargarlas en PDF, sin iniciar sesión. Muestran los precios del día, con las ofertas vigentes.') }}</span>
+                </div>
+
                 <div id="packages-toolbar" class="mb-4"></div>
 
                 <div class="overflow-x-auto">

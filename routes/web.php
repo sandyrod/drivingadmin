@@ -30,6 +30,12 @@ Route::middleware('throttle:60,1')->group(function () {
         ->whereNumber('lessonId')->name('instructor.portal.status');
 });
 
+// ---------- Public price lists to send to customers (no login) ----------
+Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/prices/packages', [\App\Http\Controllers\PriceListController::class, 'packages'])->name('prices.packages');
+    Route::get('/prices/services', [\App\Http\Controllers\PriceListController::class, 'services'])->name('prices.services');
+});
+
 // ---------- Admin panel (requires a logged-in user) ----------
 Route::middleware('auth')->group(function () {
     Route::get('/', fn () => redirect()->route('dashboard'));
