@@ -97,14 +97,20 @@ class ImportBalances extends Command
                 $changed++;
 
                 if ($apply) {
-                    $student->charges()->create([
+                    $invoice = $student->invoices()->create([
+                        'invoice_date' => $today,
+                        'notes' => "Saldo según recibo #{$r['receipt']} del " . Carbon::parse($r['date'])->format('m/d/Y')
+                            . ': $' . number_format($target, 2) . '. Deuda anterior en el sistema: $' . number_format($before, 2) . '.',
+                    ]);
+                    $invoice->charges()->create([
+                        'student_id' => $student->id,
                         'package_id' => null,
                         'description' => 'Ajuste de saldo (Receipt Ledger)',
+                        'quantity' => 1,
+                        'unit_price' => $adjust,
                         'lessons' => 0,
                         'amount' => $adjust,
                         'charge_date' => $today,
-                        'notes' => "Saldo según recibo #{$r['receipt']} del " . Carbon::parse($r['date'])->format('m/d/Y')
-                            . ': $' . number_format($target, 2) . '. Deuda anterior en el sistema: $' . number_format($before, 2) . '.',
                     ]);
                     $student->plan_cost = round((float) $student->plan_cost + $adjust, 2);
                     $student->debt_amount = max(0, round((float) $student->plan_cost - (float) $student->paid_amount, 2));

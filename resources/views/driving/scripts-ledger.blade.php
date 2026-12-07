@@ -22,11 +22,19 @@
             }
 
             // Additional packages and payments, by date (a charge goes before a payment of the same day)
+            // One row per additional invoice, with all its lines
+            const invoices = [];
+            charges.forEach(c => {
+                let inv = invoices.find(i => i.invoice_id === c.invoice_id);
+                if (!inv) invoices.push(inv = { invoice_id: c.invoice_id, number: c.number, date: c.date, notes: c.notes, amount: 0, lines: [] });
+                inv.amount = Math.round((inv.amount + c.amount) * 100) / 100;
+                inv.lines.push(c.quantity > 1 ? `${c.description} × ${c.quantity}` : c.description);
+            });
             const moves = [
-                ...charges.map(c => ({
-                    kind: 'charge', date: c.date, ref: c.number, charge: c.amount, payment: 0, order: 0, id: c.db_id,
-                    note: __('Invoice :number. :package', { number: c.number, package: c.description }), notes: c.notes,
-                    print: () => `openChargeInvoice(${c.db_id})`,
+                ...invoices.map(i => ({
+                    kind: 'charge', date: i.date, ref: i.number, charge: i.amount, payment: 0, order: 0, id: i.invoice_id,
+                    note: __('Invoice :number. :package', { number: i.number, package: i.lines.join(', ') }), notes: i.notes,
+                    print: () => `openAdditionalInvoice(${i.invoice_id})`,
                 })),
                 ...ownPayments.map(p => ({
                     kind: 'payment', date: p.payment_date, ref: p.id, charge: 0, payment: p.amount, order: 1, id: p.db_id,
@@ -93,8 +101,8 @@
                             <button type="button" onclick="closeLedgerMenu(); openPackageModal(${student.db_id})"
                                 class="w-full text-left flex items-start gap-3 px-3 py-2 rounded-lg hover:bg-slate-800">
                                 <i class="fa-solid fa-box-open text-amber-500 mt-0.5"></i>
-                                <span><span class="block text-sm font-semibold text-slate-100">${__('Asignar paquete')}</span>
-                                <span class="block text-[11px] text-slate-500">${student.package_id ? __('Paquete adicional con su factura') : __('Paquete de inscripción')}</span></span>
+                                <span><span class="block text-sm font-semibold text-slate-100">${student.package_id ? __('Facturar paquetes o servicios') : __('Asignar paquete')}</span>
+                                <span class="block text-[11px] text-slate-500">${student.package_id ? __('Uno o varios paquetes/servicios en una factura') : __('Paquete de inscripción')}</span></span>
                             </button>
                         </div>
                     </div>

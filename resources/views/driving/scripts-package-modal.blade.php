@@ -1,34 +1,73 @@
-        // ---------- Ledger "+" → assign a package (enrollment package or additional package with its invoice) ----------
+        // ---------- Ledger "+" → bill one or more packages/services in one invoice ----------
+        // With no enrollment package yet, the first unit of the first line becomes it and the rest goes to an additional invoice.
         let pkmStudentId = null;
 
         function pkmStudent() {
             return pkmStudentId ? students.find(s => s.db_id === pkmStudentId) : null;
         }
 
-        function openChargeInvoice(chargeDbId) {
-            window.open(`{{ url('charges') }}/${chargeDbId}/invoice`, '_blank');
+        function openAdditionalInvoice(invoiceDbId) {
+            window.open(`{{ url('invoices') }}/${invoiceDbId}`, '_blank');
+        }
+
+        function pkmPackageOptions() {
+            const label = p => `${esc(p.name)} — ${p.lessons ? lessonsText(p.lessons * LESSON_MINUTES) : __('sin clases de manejo')} - ${money(p.current_price)}`;
+            const active = packages.filter(p => p.is_active);
+            const group = (items, title) => items.length
+                ? `<optgroup label="${escapeAttr(title)}">${items.map(p => `<option value="${p.id}">${label(p)}</option>`).join('')}</optgroup>`
+                : '';
+            return group(active.filter(p => !p.is_individual_service), __('Paquetes'))
+                + group(active.filter(p => p.is_individual_service), __('Servicios Individuales'));
+        }
+
+        function addPackageLine() {
+            const row = document.createElement('div');
+            row.className = 'pkm-line flex items-center gap-2';
+            row.innerHTML = `
+                <select required onchange="renderPackageSummary()" class="pkm-line-package flex-1 min-w-0 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">${pkmPackageOptions()}</select>
+                <input type="number" min="1" max="99" value="1" required oninput="renderPackageSummary()" aria-label="${escapeAttr(__('Cantidad'))}"
+                    class="pkm-line-qty w-16 bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-sm text-center text-slate-100 focus:outline-none focus:border-amber-500">
+                <button type="button" onclick="removePackageLine(this)" title="${escapeAttr(__('Quitar'))}"
+                    class="w-7 h-7 shrink-0 rounded-lg text-slate-500 hover:bg-slate-800 hover:text-red-400"><i class="fa-solid fa-trash-can text-xs"></i></button>`;
+            document.getElementById('pkm-lines').appendChild(row);
+            pkmRefreshLines();
+        }
+
+        function removePackageLine(btn) {
+            btn.closest('.pkm-line').remove();
+            pkmRefreshLines();
+        }
+
+        // The only line can't be removed
+        function pkmRefreshLines() {
+            const rows = document.querySelectorAll('#pkm-lines .pkm-line');
+            rows.forEach(r => r.querySelector('button').classList.toggle('invisible', rows.length === 1));
+            renderPackageSummary();
+        }
+
+        // Lines chosen in the modal: [{ pkg, quantity }]
+        function pkmLines() {
+            return [...document.querySelectorAll('#pkm-lines .pkm-line')].map(r => ({
+                pkg: packages.find(p => p.id == r.querySelector('.pkm-line-package').value),
+                quantity: Math.min(99, Math.max(1, parseInt(r.querySelector('.pkm-line-qty').value, 10) || 1)),
+            })).filter(l => l.pkg);
         }
 
         function openPackageModal(studentDbId) {
             const student = students.find(s => s.db_id === Number(studentDbId));
             if (!student) return;
 
-            const active = packages.filter(p => p.is_active);
-            if (!active.length) return showToast(__('No hay paquetes activos (configúralos en "Paquetes")'), 'warning');
+            if (!packages.some(p => p.is_active)) return showToast(__('No hay paquetes activos (configúralos en "Paquetes")'), 'warning');
 
             pkmStudentId = student.db_id;
             document.getElementById('pkm-form').reset();
             document.getElementById('pkm-print').checked = true;
             document.getElementById('pkm-student').textContent = `${student.id} · ${student.name}`;
-            document.getElementById('pkm-package').innerHTML = active.map(p =>
-                `<option value="${p.id}">${esc(p.name)} — ${p.lessons ? lessonsText(p.lessons * LESSON_MINUTES) : __('sin clases de manejo')} - ${money(p.current_price)}</option>`
-            ).join('');
+            document.getElementById('pkm-lines').innerHTML = '';
             const date = document.getElementById('pkm-date');
             date.value = todayLocal();
             date.max = todayLocal();
-            // Without an enrollment package, the chosen one becomes it (no separate charge, date or notes)
-            document.getElementById('pkm-extra-fields').classList.toggle('hidden', !student.package_id);
-            renderPackageSummary();
+            addPackageLine();
 
             document.getElementById('package-modal').classList.remove('hidden');
             document.body.classList.add('overflow-hidden');
@@ -44,27 +83,42 @@
             if (e.key === 'Escape' && pkmStudentId) closePackageModal();
         });
 
-        // What the package does to the student's account
+        // What the lines do to the student's account
         function renderPackageSummary() {
             const student = pkmStudent();
-            const pkg = packages.find(p => p.id == document.getElementById('pkm-package').value);
+            const lines = pkmLines();
             const box = document.getElementById('pkm-summary');
-            if (!student || !pkg) {
+            if (!student || !lines.length) {
                 box.innerHTML = '';
                 return;
             }
-            const additional = !!student.package_id;
-            const cost = additional ? student.cost + pkg.current_price : pkg.current_price;
+            const enrolls = !student.package_id;
+            const units = lines.reduce((sum, l) => sum + l.quantity, 0);
+            // Without an enrollment package and a single unit, nothing goes to an additional invoice (no date or notes)
+            document.getElementById('pkm-extra-fields').classList.toggle('hidden', enrolls && units === 1);
+
+            const total = Math.round(lines.reduce((sum, l) => sum + l.pkg.current_price * l.quantity, 0) * 100) / 100;
+            const lessons = lines.reduce((sum, l) => sum + l.pkg.lessons * l.quantity, 0);
+            const cost = (enrolls ? 0 : student.cost) + total;
             const debt = Math.max(0, Math.round((cost - student.paid) * 100) / 100);
             const row = (label, value, cls = 'text-slate-200') =>
                 `<div class="flex justify-between gap-3"><span class="text-slate-500">${label}</span><span class="font-bold ${cls}">${value}</span></div>`;
 
+            const intro = !enrolls
+                ? __('Se facturan juntos en una nueva factura.')
+                : units === 1
+                    ? __('El estudiante no tiene paquete: este será su paquete de inscripción.')
+                    : __('El estudiante no tiene paquete: el primero será su paquete de inscripción y el resto va en una factura adicional.');
+
             box.innerHTML = `
-                <p class="text-slate-300 mb-1.5">${additional
-                    ? __('Se agrega como paquete adicional, con su propia factura.')
-                    : __('El estudiante no tiene paquete: este será su paquete de inscripción.')}</p>
-                ${row(__('Cargo'), money(pkg.current_price) + (pkg.sale_active ? ' ' + __('(oferta)') : ''))}
-                ${pkg.lessons ? row(__('Clases'), '+' + lessonsText(pkg.lessons * LESSON_MINUTES), 'text-amber-500') : ''}
+                <p class="text-slate-300 mb-1.5">${intro}</p>
+                ${lines.map(l => row(
+                    `${esc(l.pkg.name)}${l.quantity > 1 ? ` × ${l.quantity}` : ''}${l.pkg.sale_active ? ' ' + __('(oferta)') : ''}`,
+                    money(l.pkg.current_price * l.quantity)
+                )).join('')}
+                <div class="border-t border-slate-800 my-1.5"></div>
+                ${row(__('Total'), money(total))}
+                ${lessons ? row(__('Clases'), '+' + lessonsText(lessons * LESSON_MINUTES), 'text-amber-500') : ''}
                 ${row(__('Saldo actual'), money(student.debt), student.debt > 0 ? 'text-red-500' : 'text-green-500')}
                 ${row(__('Saldo después'), money(debt), debt > 0 ? 'text-red-500' : 'text-green-500')}`;
         }
@@ -72,16 +126,17 @@
         function savePackageModal(e) {
             e.preventDefault();
             const student = pkmStudent();
-            const pkg = packages.find(p => p.id == document.getElementById('pkm-package').value);
-            if (!student || !pkg) return;
+            const lines = pkmLines();
+            if (!student || !lines.length) return;
 
+            const wasEnrolling = !student.package_id;
             const print = document.getElementById('pkm-print').checked;
             const pay = document.getElementById('pkm-pay').checked;
             const saveBtn = document.getElementById('pkm-save');
             saveBtn.disabled = true;
 
             apiRequest(`{{ url('students') }}/${student.db_id}/charges`, 'POST', {
-                package_id: pkg.id,
+                items: lines.map(l => ({ package_id: l.pkg.id, quantity: l.quantity })),
                 charge_date: document.getElementById('pkm-date').value || todayLocal(),
                 notes: document.getElementById('pkm-notes').value.trim() || null,
             }).then(res => {
@@ -89,8 +144,8 @@
                 const idx = students.findIndex(s => s.db_id === updated.db_id);
                 if (idx !== -1) students[idx] = updated;
 
-                showToast(res.charge
-                    ? __('Paquete agregado. Factura :number', { number: res.charge.number })
+                showToast(res.invoice
+                    ? __('Factura :number creada.', { number: res.invoice.number })
                     : __('Paquete asignado a :name.', { name: updated.name }), 'success');
                 closePackageModal();
 
@@ -111,7 +166,8 @@
                 updateDashboardMetrics();
                 renderSheetTable();
 
-                if (print) res.charge ? openChargeInvoice(res.charge.db_id) : openInvoice(updated.db_id);
+                // Enrolling: the student's invoice already lists every line
+                if (print) (res.invoice && !wasEnrolling) ? openAdditionalInvoice(res.invoice.db_id) : openInvoice(updated.db_id);
                 if (pay && updated.debt > 0) openPaymentModal(updated.db_id);
             }).catch(err => showToast(err.message, 'warning'))
               .finally(() => { saveBtn.disabled = false; });

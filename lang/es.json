@@ -892,5 +892,14 @@
     "No hay paquetes disponibles por ahora.": "No hay paquetes disponibles por ahora.",
     "No hay servicios disponibles por ahora.": "No hay servicios disponibles por ahora.",
     "Llámanos o escríbenos para inscribirte:": "Llámanos o escríbenos para inscribirte:",
-    "Precios sujetos a cambio sin previo aviso.": "Precios sujetos a cambio sin previo aviso."
+    "Precios sujetos a cambio sin previo aviso.": "Precios sujetos a cambio sin previo aviso.",
+    "Paquetes y servicios": "Paquetes y servicios",
+    "Cant.": "Cant.",
+    "Agregar otro paquete o servicio": "Agregar otro paquete o servicio",
+    "Cantidad": "Cantidad",
+    "Se facturan juntos en una nueva factura.": "Se facturan juntos en una nueva factura.",
+    "El estudiante no tiene paquete: el primero será su paquete de inscripción y el resto va en una factura adicional.": "El estudiante no tiene paquete: el primero será su paquete de inscripción y el resto va en una factura adicional.",
+    "Factura :number creada.": "Factura :number creada.",
+    "Uno o varios paquetes/servicios en una factura": "Uno o varios paquetes/servicios en una factura",
+    "Facturar paquetes o servicios": "Facturar paquetes o servicios"
 }

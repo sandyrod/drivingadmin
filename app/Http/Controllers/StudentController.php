@@ -29,7 +29,7 @@ class StudentController extends Controller
             },
             'packageModel',
             'notes.user',
-            'charges',
+            'charges.invoice',
         ])->withSum(['lessons as used_minutes' => fn ($q) => $q->usingPackage()], 'duration_minutes')
             ->orderByDesc('id')   // newest students first
             ->get();
@@ -630,21 +630,37 @@ class StudentController extends Controller
     }
 
     /**
-     * Ledger "+": give the student a package. With no package yet it becomes the enrollment
-     * package; otherwise it is added as an additional package (a charge with its own invoice).
+     * Ledger "+": bill one or more packages/services (each with its quantity) in one invoice.
+     * With no package yet, the first unit of the first line becomes the enrollment package and
+     * the rest (if any) goes to an additional invoice.
      */
     public function storeCharge(Request $request, $id)
     {
+        // Older clients send a single package_id
+        if (!$request->has('items') && $request->filled('package_id')) {
+            $request->merge(['items' => [['package_id' => $request->input('package_id'), 'quantity' => 1]]]);
+        }
+
         $today = now(config('app.school_timezone'))->toDateString();
         $validated = $request->validate([
-            'package_id' => 'required|integer|exists:packages,id',
+            'items' => 'required|array|min:1|max:30',
+            'items.*.package_id' => 'required|integer|exists:packages,id',
+            'items.*.quantity' => 'nullable|integer|min:1|max:99',
             'charge_date' => 'required|date|before_or_equal:' . $today,
             'notes' => 'nullable|string|max:1000',
         ]);
 
-        $package = Package::where('is_active', true)->find($validated['package_id']);
-        if (!$package) {
-            throw ValidationException::withMessages(['package_id' => __('Ese paquete no está activo.')]);
+        $packages = Package::where('is_active', true)
+            ->whereIn('id', collect($validated['items'])->pluck('package_id'))
+            ->get()->keyBy('id');
+
+        $lines = [];
+        foreach ($validated['items'] as $i => $item) {
+            $package = $packages->get($item['package_id']);
+            if (!$package) {
+                throw ValidationException::withMessages(["items.$i.package_id" => __('Ese paquete no está activo.')]);
+            }
+            $lines[] = ['package' => $package, 'quantity' => (int) ($item['quantity'] ?? 1)];
         }
 
         try {
@@ -652,19 +668,22 @@ class StudentController extends Controller
 
             $student = Student::lockForUpdate()->findOrFail($id);
 
-            $charge = null;
-            if ($student->package_id) {
-                $charge = $student->addPackageCharge($package, $validated['charge_date'], $validated['notes'] ?? null);
-            } else {
-                $student->purchasePackage($package);
+            if (!$student->package_id) {
+                $student->purchasePackage($lines[0]['package']);
+                $lines[0]['quantity']--;
+                $lines = array_values(array_filter($lines, fn ($l) => $l['quantity'] > 0));
             }
+
+            $invoice = $lines
+                ? $student->addInvoice($lines, $validated['charge_date'], $validated['notes'] ?? null)
+                : null;
             $student->save();
 
             DB::commit();
 
             return response()->json([
                 'success' => true,
-                'charge' => $charge?->toDashboardArray(),
+                'invoice' => $invoice?->toDashboardArray(),
                 'student' => $student->refresh()->toDashboardArray(),
             ]);
 
@@ -687,7 +706,7 @@ class StudentController extends Controller
     }
 
     /**
-     * Student invoice: package bought (price at purchase time), payments and balance.
+     * Student invoice: enrollment package and additional lines (price at purchase time), payments and balance.
      * It is generated from the student's record, so it always shows the current figures.
      */
     public function printInvoice($id)
@@ -699,23 +718,17 @@ class StudentController extends Controller
         // Amount paid at enrollment (it has no payment record of its own)
         $initialPayment = max(0, round((float) $student->paid_amount - (float) $payments->sum('amount'), 2));
 
-        // Enrollment package (plan_cost / package_lessons include the additional packages) + additional ones
+        // Enrollment package (plan_cost / package_lessons include the additional lines) + additional ones
         $items = [[
             'date' => $student->created_at?->format('Y-m-d'),
             'description' => $student->package,
+            'quantity' => 1,
             'lessons' => max(0, (int) $student->package_lessons - (int) $charges->sum('lessons')),
             'amount' => max(0, round((float) $student->plan_cost - (float) $charges->sum('amount'), 2)),
             'has_package' => (bool) $student->package_id,
         ]];
         foreach ($charges as $c) {
-            $items[] = [
-                'date' => $c->charge_date?->format('Y-m-d'),
-                'description' => $c->description,
-                'lessons' => (int) $c->lessons,
-                'amount' => (float) $c->amount,
-                'has_package' => true,
-                'number' => $c->number,
-            ];
+            $items[] = $this->invoiceItem($c) + ['number' => $c->number];
         }
 
         return view('invoice', [
@@ -724,32 +737,41 @@ class StudentController extends Controller
             'initialPayment' => $initialPayment,
             'items' => $items,
             'number' => 'INV-' . str_pad($student->id, 4, '0', STR_PAD_LEFT),
-            'charge' => null,
+            'invoice' => null,
         ]);
     }
 
     /**
-     * Invoice of one additional package. It shows that package and the student's current balance.
+     * Additional invoice: its lines and the student's current balance.
      */
-    public function printChargeInvoice($id)
+    public function printAdditionalInvoice($id)
     {
-        $charge = StudentCharge::findOrFail($id);
-        $student = Student::withTrashed()->findOrFail($charge->student_id);
+        $invoice = \App\Models\StudentInvoice::with('charges')->findOrFail($id);
+        $student = Student::withTrashed()->findOrFail($invoice->student_id);
 
         return view('invoice', [
             'student' => $student,
             'payments' => collect(),
             'initialPayment' => 0,
-            'items' => [[
-                'date' => $charge->charge_date?->format('Y-m-d'),
-                'description' => $charge->description,
-                'lessons' => (int) $charge->lessons,
-                'amount' => (float) $charge->amount,
-                'has_package' => true,
-            ]],
-            'number' => $charge->number,
-            'charge' => $charge,
+            'items' => $invoice->charges->map(fn ($c) => $this->invoiceItem($c))->all(),
+            'number' => $invoice->number,
+            'invoice' => $invoice,
         ]);
+    }
+
+    private function invoiceItem(StudentCharge $c): array
+    {
+        $quantity = max(1, (int) $c->quantity);
+
+        return [
+            'date' => $c->charge_date?->format('Y-m-d'),
+            'description' => $c->description,
+            'quantity' => $quantity,
+            'unit_price' => (float) ($c->unit_price ?? round((float) $c->amount / $quantity, 2)),
+            'lessons' => (int) $c->lessons,
+            'amount' => (float) $c->amount,
+            'has_package' => (bool) $c->package_id,
+        ];
     }
 
     /**

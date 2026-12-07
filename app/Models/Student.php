@@ -181,26 +181,47 @@ class Student extends Model
     }
 
     /**
-     * Add an additional package (new charge): its price goes to the debt and its lessons
-     * to the lessons available. The caller saves the student.
+     * Additional invoices (oldest first). Each one has one or more charges (lines).
      */
-    public function addPackageCharge(Package $package, string $date, ?string $notes = null): StudentCharge
+    public function invoices()
     {
-        $charge = $this->charges()->create([
-            'package_id' => $package->id,
-            'description' => $package->name,
-            'lessons' => $package->lessons,
-            'amount' => $package->currentPrice(),
-            'charge_date' => $date,
-            'notes' => $notes,
-        ]);
+        return $this->hasMany(StudentInvoice::class)->orderBy('invoice_date')->orderBy('id');
+    }
 
-        $this->plan_cost = (float) $this->plan_cost + (float) $charge->amount;
-        $this->package_lessons = (int) $this->package_lessons + (int) $package->lessons;
-        $this->debt_amount = max(0, (float) $this->plan_cost - (float) $this->paid_amount);
+    /**
+     * New invoice with one or more lines. $lines: [['package' => Package, 'quantity' => int], ...].
+     * Each line is billed at today's package price × quantity; the totals go to the debt and the
+     * lessons to the lessons available. The caller saves the student.
+     */
+    public function addInvoice(array $lines, string $date, ?string $notes = null): StudentInvoice
+    {
+        $invoice = $this->invoices()->create(['invoice_date' => $date, 'notes' => $notes]);
+
+        foreach ($lines as $line) {
+            /** @var Package $package */
+            $package = $line['package'];
+            $quantity = max(1, (int) ($line['quantity'] ?? 1));
+            $unit = $package->currentPrice();
+
+            $invoice->charges()->create([
+                'student_id' => $this->id,
+                'package_id' => $package->id,
+                'description' => $package->name,
+                'quantity' => $quantity,
+                'unit_price' => $unit,
+                'lessons' => $package->lessons * $quantity,
+                'amount' => round($unit * $quantity, 2),
+                'charge_date' => $date,
+            ]);
+        }
+
+        $invoice->load('charges');
+        $this->plan_cost = round((float) $this->plan_cost + (float) $invoice->charges->sum('amount'), 2);
+        $this->package_lessons = (int) $this->package_lessons + (int) $invoice->charges->sum('lessons');
+        $this->debt_amount = max(0, round((float) $this->plan_cost - (float) $this->paid_amount, 2));
         $this->status = $this->debt_amount > 0 ? 'active' : 'al_dia';
 
-        return $charge;
+        return $invoice;
     }
 
     /**

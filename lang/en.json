@@ -892,5 +892,14 @@
     "No hay paquetes disponibles por ahora.": "No packages available at the moment.",
     "No hay servicios disponibles por ahora.": "No services available at the moment.",
     "Llámanos o escríbenos para inscribirte:": "Call or text us to sign up:",
-    "Precios sujetos a cambio sin previo aviso.": "Prices subject to change without notice."
+    "Precios sujetos a cambio sin previo aviso.": "Prices subject to change without notice.",
+    "Paquetes y servicios": "Packages and services",
+    "Cant.": "Qty",
+    "Agregar otro paquete o servicio": "Add another package or service",
+    "Cantidad": "Quantity",
+    "Se facturan juntos en una nueva factura.": "They are billed together in a new invoice.",
+    "El estudiante no tiene paquete: el primero será su paquete de inscripción y el resto va en una factura adicional.": "The student has no package: the first one becomes the enrollment package and the rest goes on an additional invoice.",
+    "Factura :number creada.": "Invoice :number created.",
+    "Uno o varios paquetes/servicios en una factura": "One or more packages/services on one invoice",
+    "Facturar paquetes o servicios": "Bill packages or services"
 }

@@ -1,12 +1,14 @@
 @extends('documents.layout')
 
 @php
-    // $items: packages billed. Full invoice = enrollment + additional packages; $charge set = one additional package.
+    // $items: lines billed. Full invoice = enrollment + additional lines; $invoice set = one additional invoice (one or more lines).
     $total = (float) collect($items)->sum('amount');
     $paid = (float) $student->paid_amount;
     // Balance of the student's whole account (all packages minus all payments)
     $balance = max(0, (float) $student->plan_cost - $paid);
     $minutes = \App\Models\Lesson::SLOT_MINUTES;
+    // Quantity and unit price columns only when some line has more than one unit
+    $showQty = collect($items)->contains(fn ($i) => ($i['quantity'] ?? 1) > 1);
 @endphp
 
 @section('title', 'Invoice ' . $number)
@@ -15,7 +17,7 @@
 
 @section('doc_meta')
     <p class="text-xs font-bold mt-2">Nº {{ $number }}</p>
-    <p class="text-[11px] text-white/80 mt-0.5">{{ __('Fecha:') }} {{ $charge ? $charge->charge_date?->format('Y-m-d') : now(config('app.school_timezone'))->format('Y-m-d') }}</p>
+    <p class="text-[11px] text-white/80 mt-0.5">{{ __('Fecha:') }} {{ $invoice ? $invoice->invoice_date?->format('Y-m-d') : now(config('app.school_timezone'))->format('Y-m-d') }}</p>
     <p class="text-[11px] text-white/80">{{ __('Inscripción:') }} {{ $student->created_at?->format('Y-m-d') }}</p>
 @endsection
 
@@ -36,7 +38,7 @@
             @if($student->contract_number)
                 <div class="flex justify-between gap-3"><span class="text-slate-500">{{ __('Contrato:') }}</span><span class="font-bold">{{ $student->contract_number }}</span></div>
             @endif
-            <div class="flex justify-between gap-3"><span class="text-slate-500">{{ $charge ? __('Saldo de la cuenta:') : 'Balance:' }}</span>
+            <div class="flex justify-between gap-3"><span class="text-slate-500">{{ $invoice ? __('Saldo de la cuenta:') : 'Balance:' }}</span>
                 <span class="font-black {{ $balance > 0 ? 'text-red-600' : 'text-green-600' }}">${{ number_format($balance, 2) }}</span></div>
             <div class="flex justify-between gap-3"><span class="text-slate-500">{{ __('Estado:') }}</span>
                 <span class="font-bold {{ $balance > 0 ? 'text-red-600' : 'text-green-600' }}">{{ $balance > 0 ? __('Pendiente') : __('Pagado') }}</span></div>
@@ -48,6 +50,10 @@
         <thead>
             <tr class="bg-brand text-white text-[11px] uppercase tracking-wider">
                 <th class="text-left px-4 py-2.5 rounded-l-lg">Description</th>
+                @if($showQty)
+                    <th class="text-center px-4 py-2.5">Qty</th>
+                    <th class="text-right px-4 py-2.5">Unit Price</th>
+                @endif
                 <th class="text-right px-4 py-2.5 rounded-r-lg">Amount</th>
             </tr>
         </thead>
@@ -59,22 +65,27 @@
                         @if($item['has_package'])
                             <p class="text-xs text-slate-500">
                                 {{ $item['lessons'] > 0 ? ($item['lessons'] === 1 ? __('1 clase de manejo de :minutes min', ['minutes' => $minutes]) : __(':n clases de manejo de :minutes min', ['n' => $item['lessons'], 'minutes' => $minutes])) : __('Sin clases de manejo') }}
-                                @if(count($items) > 1)
+                                @if(!$invoice && count($items) > 1)
                                     · {{ $item['date'] }}@if(!empty($item['number'])) · {{ $item['number'] }}@endif
                                 @endif
                             </p>
                         @endif
-                        @if($charge && $charge->notes)
-                            <p class="text-xs text-slate-500 mt-0.5">{{ $charge->notes }}</p>
-                        @endif
                     </td>
+                    @if($showQty)
+                        <td class="px-4 py-3 text-center">{{ $item['quantity'] ?? 1 }}</td>
+                        <td class="px-4 py-3 text-right">${{ number_format($item['unit_price'] ?? $item['amount'], 2) }}</td>
+                    @endif
                     <td class="px-4 py-3 text-right font-bold">${{ number_format($item['amount'], 2) }}</td>
                 </tr>
             @endforeach
         </tbody>
     </table>
 
-    @if(!$charge)
+    @if($invoice && $invoice->notes)
+        <p class="text-xs text-slate-500 -mt-3 mb-6"><span class="font-bold">{{ __('Notas') }}:</span> {{ $invoice->notes }}</p>
+    @endif
+
+    @if(!$invoice)
     <!-- Payments -->
     <h4 class="text-[10px] font-black uppercase tracking-wider text-brand mb-2">Payments</h4>
     <table class="w-full text-sm mb-6">
@@ -118,7 +129,7 @@
         </div>
     </div>
     @else
-    <!-- Additional package: its total and the account balance -->
+    <!-- Additional invoice: its total and the account balance -->
     <div class="ml-auto w-full sm:w-72 space-y-1.5 text-sm">
         <div class="flex justify-between"><span class="text-slate-500">Total:</span><span class="font-bold">${{ number_format($total, 2) }}</span></div>
         <div class="flex justify-between items-center border-t-2 border-brand pt-2 mt-2">
