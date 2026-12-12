@@ -925,5 +925,7 @@
     "Tu clase Pre-Licensing (curso de 5 horas) quedó agendada.": "Your Pre-Licensing class (5-hour course) is scheduled.",
     "Tu clase Pre-Licensing empieza en :minutes minutos.": "Your Pre-Licensing class starts in :minutes minutes.",
     "Varios estudiantes pueden compartir la misma sesión con el mismo instructor y horario.": "Several students can share the same session with the same instructor and time.",
-    "clase Pre-Licensing": "Pre-Licensing class"
+    "clase Pre-Licensing": "Pre-Licensing class",
+    "Mostrar canceladas (:n)": "Show cancelled (:n)",
+    "Ocultar canceladas (:n)": "Hide cancelled (:n)"
 }

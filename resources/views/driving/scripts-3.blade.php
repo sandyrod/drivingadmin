@@ -61,6 +61,15 @@
             window.open(`{{ url('payments') }}/${paymentDbId}/receipt`, '_blank');
         }
 
+        // Student's Lessons tab: cancelled lessons are hidden by default
+        let sfShowCancelledLessons = false;
+
+        function toggleCancelledLessons() {
+            sfShowCancelledLessons = !sfShowCancelledLessons;
+            const student = getEditingStudent();
+            if (student) renderStudentFormExtras(student);
+        }
+
         // Lessons taken / scheduled / left for a student (shown in the enrollment form)
         function studentLessonStats(student) {
             const own = lessons.filter(l => l.student_id === student.db_id);
@@ -321,7 +330,10 @@
             });
             const pending = has ? studentPendingLessons(student).map((p, i) => ({ ...p, no: nextNo + i })) : [];
             const pendingPre = has ? studentPendingPreLicensing(student) : [];
-            document.getElementById('sf-lessons-count').textContent = count(ownLessons.length + pending.length + pendingPre.length);
+            // Table: oldest first; cancelled lessons hidden unless the user asks to see them
+            const cancelledCount = ownLessons.filter(l => l.status === 'cancelled').length;
+            const shownLessons = ownLessons.filter(l => sfShowCancelledLessons || l.status !== 'cancelled').slice().sort(byStart);
+            document.getElementById('sf-lessons-count').textContent = count(ownLessons.length - cancelledCount + pending.length + pendingPre.length);
             const pendingHtml = pending.length || pendingPre.length ? `
                 <div class="mb-5">
                     <h4 class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">${__('Por agendar (:n)', { n: pending.length + pendingPre.length })}</h4>
@@ -348,14 +360,19 @@
                             </button>`).join('')}
                     </div>
                 </div>` : '';
-            document.getElementById('sf-tab-lessons').innerHTML = pendingHtml + (ownLessons.length ? `
+            const cancelledToggle = cancelledCount ? `
+                <p class="mt-3 text-center"><button type="button" onclick="toggleCancelledLessons()" class="text-xs font-bold text-slate-500 hover:text-slate-300">
+                    <i class="fa-solid ${sfShowCancelledLessons ? 'fa-eye-slash' : 'fa-eye'}"></i>
+                    ${sfShowCancelledLessons ? __('Ocultar canceladas (:n)', { n: cancelledCount }) : __('Mostrar canceladas (:n)', { n: cancelledCount })}
+                </button></p>` : '';
+            document.getElementById('sf-tab-lessons').innerHTML = pendingHtml + (shownLessons.length ? `
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm text-left">
                         <thead class="text-[10px] text-slate-500 uppercase tracking-wider border-b border-slate-800">
                             <tr><th class="py-2 pr-3">${__('Fecha')}</th><th class="py-2 pr-3">${__('Hora')}</th><th class="py-2 pr-3">${__('Tipo')}</th><th class="py-2 pr-3">${__('Instructor')}</th><th class="py-2 pr-3">${__('Vehículo')}</th><th class="py-2 pr-3">${__('Estado')}</th><th class="py-2">${__('Notas / Lugar')}</th></tr>
                         </thead>
                         <tbody class="divide-y divide-slate-800/60">
-                            ${ownLessons.map(l => `
+                            ${shownLessons.map(l => `
                                 <tr onclick="openLessonEditor(${l.db_id})" title="${escapeAttr(l.status === 'scheduled' ? __('Clic para editar o reprogramar') : __('Clic para ver la clase'))}"
                                     class="cursor-pointer transition ${isRoadTest(l) ? 'bg-violet-500/10 hover:bg-violet-500/20' : isPreLicensing(l) ? 'bg-teal-500/10 hover:bg-teal-500/20' : 'hover:bg-slate-800/50'}">
                                     <td class="py-2 pr-3 font-mono text-slate-200 whitespace-nowrap">${esc(l.date)}</td>
@@ -374,7 +391,7 @@
                                 </tr>`).join('')}
                         </tbody>
                     </table>
-                </div>` : `<p class="text-sm text-slate-500 text-center py-8">${__('El estudiante no tiene clases agendadas.')}</p>`);
+                </div>` : `<p class="text-sm text-slate-500 text-center py-8">${__('El estudiante no tiene clases agendadas.')}</p>`) + cancelledToggle;
 
             renderStudentLedger(has ? student : null, ownPayments);
 
