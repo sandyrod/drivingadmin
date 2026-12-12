@@ -64,7 +64,7 @@
         // Lessons taken / scheduled / left for a student (shown in the enrollment form)
         function studentLessonStats(student) {
             const own = lessons.filter(l => l.student_id === student.db_id);
-            const driving = own.filter(l => !isRoadTest(l));
+            const driving = own.filter(isDrivingLesson);
             const minutes = status => driving.filter(l => l.status === status).reduce((sum, l) => sum + l.duration_minutes, 0);
             const total = (student.package_lessons || 0) * LESSON_MINUTES;
             const taken = minutes('completed');
@@ -297,7 +297,7 @@
                 : upcoming.length ? `<ul class="space-y-1.5">${upcoming.slice(0, 5).map(l => `
                     <li class="flex items-center justify-between gap-2 ${isRoadTest(l) ? 'text-violet-500 font-semibold' : 'text-slate-300'}">
                         <span class="font-mono">${esc(l.date)} ${esc(l.time)}</span>
-                        <span class="truncate">${isRoadTest(l) ? 'ROAD TEST' : esc(l.instructor_name)}</span>
+                        <span class="truncate">${isRoadTest(l) ? 'ROAD TEST' : isPreLicensing(l) ? `PRE-LICENSING · ${esc(l.instructor_name)}` : esc(l.instructor_name)}</span>
                     </li>`).join('')}</ul>${upcoming.length > 5 ? `<p class="mt-1 text-slate-500">${__('y :n más...', { n: upcoming.length - 5 })}</p>` : ''}`
                 : __('Sin clases próximas.');
 
@@ -314,17 +314,28 @@
             // Numbering (#1, #2...): driving lessons that use the package, by date; a double lesson takes two numbers
             const lessonNo = {};
             let nextNo = 1;
-            ownLessons.filter(l => !isRoadTest(l) && l.status !== 'cancelled').slice().sort(byStart).forEach(l => {
+            ownLessons.filter(l => isDrivingLesson(l) && l.status !== 'cancelled').slice().sort(byStart).forEach(l => {
                 const units = Math.max(1, Math.ceil(l.duration_minutes / LESSON_MINUTES));
                 lessonNo[l.db_id] = units > 1 ? `#${nextNo}–${nextNo + units - 1}` : `#${nextNo}`;
                 nextNo += units;
             });
             const pending = has ? studentPendingLessons(student).map((p, i) => ({ ...p, no: nextNo + i })) : [];
-            document.getElementById('sf-lessons-count').textContent = count(ownLessons.length + pending.length);
-            const pendingHtml = pending.length ? `
+            const pendingPre = has ? studentPendingPreLicensing(student) : [];
+            document.getElementById('sf-lessons-count').textContent = count(ownLessons.length + pending.length + pendingPre.length);
+            const pendingHtml = pending.length || pendingPre.length ? `
                 <div class="mb-5">
-                    <h4 class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">${__('Por agendar (:n)', { n: pending.length })}</h4>
+                    <h4 class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">${__('Por agendar (:n)', { n: pending.length + pendingPre.length })}</h4>
                     <div class="grid sm:grid-cols-2 gap-2">
+                        ${pendingPre.map(p => `
+                            <button type="button" onclick="openLessonBooker(${student.db_id}, 'pre_licensing')"
+                                class="flex items-center gap-3 text-left rounded-xl border border-dashed border-teal-500/50 bg-teal-500/5 hover:bg-teal-500/15 px-3 py-2 transition">
+                                <i class="fa-solid fa-chalkboard-user text-teal-400"></i>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block text-sm font-semibold text-slate-100">${__('Clase Pre-Licensing')} <span class="text-xs text-slate-400">(${formatMinutes(PRE_LICENSING_MINUTES)})</span></span>
+                                    <span class="block text-[11px] text-slate-500 truncate">${esc(p.package)}${p.of > 1 ? ` · ${__(':i de :n', { i: p.index, n: p.of })}` : ''}</span>
+                                </span>
+                                <span class="text-xs font-bold text-teal-400 whitespace-nowrap">${__('Agendar')}</span>
+                            </button>`).join('')}
                         ${pending.map(p => `
                             <button type="button" onclick="openLessonBooker(${student.db_id})"
                                 class="flex items-center gap-3 text-left rounded-xl border border-dashed border-sky-500/40 bg-sky-500/5 hover:bg-sky-500/15 px-3 py-2 transition">
@@ -346,11 +357,12 @@
                         <tbody class="divide-y divide-slate-800/60">
                             ${ownLessons.map(l => `
                                 <tr onclick="openLessonEditor(${l.db_id})" title="${escapeAttr(l.status === 'scheduled' ? __('Clic para editar o reprogramar') : __('Clic para ver la clase'))}"
-                                    class="cursor-pointer transition ${isRoadTest(l) ? 'bg-violet-500/10 hover:bg-violet-500/20' : 'hover:bg-slate-800/50'}">
+                                    class="cursor-pointer transition ${isRoadTest(l) ? 'bg-violet-500/10 hover:bg-violet-500/20' : isPreLicensing(l) ? 'bg-teal-500/10 hover:bg-teal-500/20' : 'hover:bg-slate-800/50'}">
                                     <td class="py-2 pr-3 font-mono text-slate-200 whitespace-nowrap">${esc(l.date)}</td>
                                     <td class="py-2 pr-3 font-mono text-slate-400 whitespace-nowrap">${esc(l.time)}–${esc(l.end_time)}</td>
                                     <td class="py-2 pr-3 whitespace-nowrap">${isRoadTest(l)
                                         ? '<span class="bg-violet-600 text-white text-[10px] font-black px-2 py-0.5 rounded">ROAD TEST</span>'
+                                        : isPreLicensing(l) ? `<span class="bg-teal-600 text-white text-[10px] font-black px-2 py-0.5 rounded mr-1.5">PRE-LICENSING</span><span class="text-xs text-slate-400">${formatMinutes(l.duration_minutes)}</span>`
                                         : `${lessonNo[l.db_id] ? `<span class="bg-sky-600/20 text-sky-300 text-[10px] font-black px-2 py-0.5 rounded mr-1.5">${__('Clase')} ${lessonNo[l.db_id]}</span>` : ''}<span class="text-xs text-slate-400">${esc(lessonsText(l.duration_minutes))}</span>`}</td>
                                     <td class="py-2 pr-3 text-slate-300">${esc(l.instructor_name)}</td>
                                     <td class="py-2 pr-3 text-xs text-slate-500">${esc(l.vehicle || '—')}</td>
@@ -592,6 +604,7 @@
 
         const LESSON_DURATIONS = @json(\App\Models\Lesson::DURATIONS);
         const ROAD_TEST_DURATIONS = @json(\App\Models\Lesson::ROAD_TEST_DURATIONS);
+        const PRE_LICENSING_MINUTES = {{ \App\Models\Lesson::PRE_LICENSING_MINUTES }};
         const ROAD_TEST_GAP = {{ \App\Models\Lesson::ROAD_TEST_GAP_MINUTES }};
 
         function getLessonType() {
@@ -607,20 +620,66 @@
             return l.type === 'road_test';
         }
 
+        function isPreLicensing(l) {
+            return l.type === 'pre_licensing';
+        }
+
+        // Pre-Licensing session shared by several students: same instructor, day and time doesn't conflict.
+        // x: an existing lesson; type/date/start/end (minutes): the lesson being placed.
+        function sharesPreLicensingSession(x, type, date, start, end) {
+            return type === 'pre_licensing' && isPreLicensing(x) && x.date === date
+                && calMin(x.time) === start && (calMin(x.end_time) || 24 * 60) === end;
+        }
+
+        // Driving lesson that uses the package hours (not a road test nor the Pre-Licensing class)
+        function isDrivingLesson(l) {
+            return !isRoadTest(l) && !isPreLicensing(l);
+        }
+
+        // Pre-Licensing classes bought and not booked yet (cancelled ones are given back).
+        // ignoreId: lesson being rescheduled, it doesn't count against itself.
+        function studentPreLicensingLeft(s, ignoreId = 0) {
+            const bought = (s.prelicensing || []).reduce((sum, p) => sum + p.count, 0);
+            const booked = lessons.filter(l => l.student_id === s.db_id && isPreLicensing(l) && l.status !== 'cancelled' && l.db_id !== ignoreId).length;
+            return Math.max(0, bought - booked);
+        }
+
+        // Pre-Licensing classes not booked yet, one entry each, labeled with the package it comes from
+        function studentPendingPreLicensing(s) {
+            let left = studentPreLicensingLeft(s);
+            const packs = s.prelicensing || [];
+            const perPack = [];
+            for (let i = packs.length - 1; i >= 0 && left > 0; i--) {   // booked ones are taken from the oldest
+                perPack[i] = Math.min(left, packs[i].count);
+                left -= perPack[i];
+            }
+            const out = [];
+            packs.forEach((p, i) => {
+                for (let k = p.count - (perPack[i] || 0) + 1; k <= p.count; k++) out.push({ package: p.name, index: k, of: p.count });
+            });
+            return out;
+        }
+
+        // Type label / badge
+        function lessonTypeLabel(l) {
+            return isRoadTest(l) ? 'Road Test' : isPreLicensing(l) ? 'Pre-Licensing' : __('Clase de manejo');
+        }
+
         // Duration options depend on the type (lessons: 45-min blocks; road test: appointment length)
         function renderDurationOptions() {
             const select = document.getElementById('lesson-duration');
-            const roadTest = getLessonType() === 'road_test';
+            const type = getLessonType();
+            const roadTest = type === 'road_test';
             const current = Number(select.value);
-            const values = roadTest ? ROAD_TEST_DURATIONS : LESSON_DURATIONS;
+            const values = roadTest ? ROAD_TEST_DURATIONS : type === 'pre_licensing' ? [PRE_LICENSING_MINUTES] : LESSON_DURATIONS;
 
             select.innerHTML = values.map(v => {
-                const label = roadTest
+                const label = type !== 'lesson'
                     ? formatMinutes(v)
                     : (v === LESSON_MINUTES ? __('1 clase (:min min)', { min: v }) : __(':n clases seguidas (:duration)', { n: v / LESSON_MINUTES, duration: formatMinutes(v) }));
                 return `<option value="${v}">${label}</option>`;
             }).join('');
-            select.value = values.includes(current) ? current : (roadTest ? 60 : LESSON_MINUTES);
+            select.value = values.includes(current) ? current : (roadTest ? 60 : values[0]);
         }
 
         function handleLessonTypeChange() {
@@ -788,6 +847,10 @@
                 // Road tests don't use package lessons
                 document.getElementById('lesson-details').disabled = !student;
                 [...durationSelect.options].forEach(o => { o.disabled = false; });
+            } else if (getLessonType() === 'pre_licensing') {
+                // Pre-Licensing: one 5-hour class per course bought
+                document.getElementById('lesson-details').disabled = !student || studentPreLicensingLeft(student, editing?.db_id || 0) <= 0;
+                [...durationSelect.options].forEach(o => { o.disabled = false; });
             } else {
                 const remaining = student && student.package_id
                     ? studentRemainingMinutes(student) + (editing ? editing.duration_minutes : 0)
@@ -822,6 +885,22 @@
                             <i class="fa-solid fa-flag-checkered text-violet-400"></i> ${__('Road Test de :name', { name: esc(student.name) })}
                         </p>
                         <p class="text-xs text-slate-400">${__('No descuenta clases del paquete. Road Tests registrados:')} <span class="font-bold text-violet-400">${tests.length}</span></p>
+                    </div>`;
+                return;
+            }
+
+            if (getLessonType() === 'pre_licensing') {
+                const left = studentPreLicensingLeft(student, editingLessonId || 0);
+                const bought = (student.prelicensing || []).reduce((sum, p) => sum + p.count, 0);
+                panel.innerHTML = `
+                    <div class="rounded-xl border border-teal-500/40 bg-teal-500/10 p-4 space-y-1">
+                        <p class="text-sm font-semibold text-slate-100 flex items-center gap-2">
+                            <i class="fa-solid fa-chalkboard-user text-teal-400"></i> ${__('Pre-Licensing de :name', { name: esc(student.name) })}
+                        </p>
+                        ${bought
+                            ? `<p class="text-xs text-slate-400">${__('Clase de :duration. No descuenta clases de manejo. Por agendar:', { duration: formatMinutes(PRE_LICENSING_MINUTES) })} <span class="font-bold ${left ? 'text-teal-400' : 'text-red-400'}">${left} / ${bought}</span></p>`
+                            : `<p class="text-xs text-red-400 font-semibold"><i class="fa-solid fa-circle-info"></i> ${__('El estudiante no tiene el curso Pre-Licensing. Agrégalo desde el Ledger antes de agendarlo.')}</p>`}
+                        <p class="text-[11px] text-slate-500">${__('Varios estudiantes pueden compartir la misma sesión con el mismo instructor y horario.')}</p>
                     </div>`;
                 return;
             }

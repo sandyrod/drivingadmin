@@ -21,16 +21,18 @@ class LessonController extends Controller
      *  - driving lessons: the student must have a package with lessons left;
      *  - road tests: need the test site; they don't use package lessons and need at least
      *    ROAD_TEST_GAP_MINUTES free before and after (instructor and student);
+     *  - pre-licensing: the 5-hour course; the student must have bought one not booked yet.
+     *    No vehicle. Several students can share the same session (same instructor and time);
      *  - it can't be in the past nor outside the instructor's working schedule;
      *  - neither the instructor nor the student can have another lesson at the same time.
      */
     public function store(Request $request)
     {
-        $type = $request->input('type') === Lesson::TYPE_ROAD_TEST ? Lesson::TYPE_ROAD_TEST : Lesson::TYPE_LESSON;
+        $type = in_array($request->input('type'), Lesson::TYPES, true) ? $request->input('type') : Lesson::TYPE_LESSON;
 
         $validated = $request->validate(array_merge([
             'student_id' => ['required', 'integer', Rule::exists('students', 'id')->whereNull('deleted_at')],
-            'type' => ['nullable', Rule::in([Lesson::TYPE_LESSON, Lesson::TYPE_ROAD_TEST])],
+            'type' => ['nullable', Rule::in(Lesson::TYPES)],
         ], $this->slotRules($type)));
 
         return $this->saveLesson($validated, (int) $validated['student_id'], $type);
@@ -62,12 +64,17 @@ class LessonController extends Controller
     private function slotRules(string $type): array
     {
         $roadTest = $type === Lesson::TYPE_ROAD_TEST;
+        $durations = match ($type) {
+            Lesson::TYPE_ROAD_TEST => Lesson::ROAD_TEST_DURATIONS,
+            Lesson::TYPE_PRE_LICENSING => [Lesson::PRE_LICENSING_MINUTES],
+            default => Lesson::DURATIONS,
+        };
 
         return [
             'instructor_id' => ['required', 'integer', Rule::exists('instructors', 'id')->whereNull('deleted_at')],
             'date' => 'required|date_format:Y-m-d',
             'time' => 'required|date_format:H:i',
-            'duration_minutes' => ['required', 'integer', Rule::in($roadTest ? Lesson::ROAD_TEST_DURATIONS : Lesson::DURATIONS)],
+            'duration_minutes' => ['required', 'integer', Rule::in($durations)],
             'location' => $roadTest ? 'required|string|max:255' : 'nullable|string|max:255',
             'notes' => 'nullable|string|max:1000',
         ];
@@ -122,8 +129,8 @@ class LessonController extends Controller
             if ($lesson) {
                 // Copy of the lesson before the change, to cancel the old instructor's calendar event
                 $previous = (clone $lesson)->load(['student', 'instructor', 'vehicle']);
-                // Keep the vehicle unless the instructor changed
-                if ($lesson->instructor_id !== $instructor->id) {
+                // Keep the vehicle unless the instructor changed (the Pre-Licensing class has no vehicle)
+                if ($lesson->instructor_id !== $instructor->id && $type !== Lesson::TYPE_PRE_LICENSING) {
                     $data['vehicle_id'] = $instructor->vehicle_id;
                 }
                 // New calendar version; the reminder is sent again for the new date
@@ -135,7 +142,8 @@ class LessonController extends Controller
                 $lesson = Lesson::create($data + [
                     'student_id' => $student->id,
                     'type' => $type,
-                    'vehicle_id' => $instructor->vehicle_id, // vehicle assigned to the instructor
+                    // vehicle assigned to the instructor (none for the Pre-Licensing class)
+                    'vehicle_id' => $type === Lesson::TYPE_PRE_LICENSING ? null : $instructor->vehicle_id,
                     'status' => Lesson::STATUS_SCHEDULED,
                 ]);
             }
@@ -196,8 +204,12 @@ class LessonController extends Controller
 
         $roadTest = $type === Lesson::TYPE_ROAD_TEST;
 
-        // Road tests don't use the package lessons
-        $error = $roadTest ? null : $this->checkPackage($student, $minutes, $ignore);
+        // Road tests don't use the package lessons; the Pre-Licensing class has its own count
+        $error = match ($type) {
+            Lesson::TYPE_ROAD_TEST => null,
+            Lesson::TYPE_PRE_LICENSING => $this->checkPreLicensing($student, $ignore),
+            default => $this->checkPackage($student, $minutes, $ignore),
+        };
         if ($error) {
             return $error;
         }
@@ -207,7 +219,13 @@ class LessonController extends Controller
         $others = fn (string $from, string $to) => Lesson::active()->overlapping($from, $to)
             ->when($ignore, fn ($q) => $q->where('id', '!=', $ignore->id));
 
-        if ($others($startStr, $endStr)->where('instructor_id', $instructor->id)->exists()) {
+        // A Pre-Licensing session can be shared: other students in the same session don't count
+        $instructorBusy = $others($startStr, $endStr)->where('instructor_id', $instructor->id)
+            ->when($type === Lesson::TYPE_PRE_LICENSING, fn ($q) => $q->where(fn ($q) => $q
+                ->where('type', '!=', Lesson::TYPE_PRE_LICENSING)
+                ->orWhere('starts_at', '!=', $startStr)
+                ->orWhere('ends_at', '!=', $endStr)));
+        if ($instructorBusy->exists()) {
             return __('El instructor ya tiene una clase en ese horario.');
         }
 
@@ -232,6 +250,21 @@ class LessonController extends Controller
         }
 
         return null;
+    }
+
+    /** The student must have a Pre-Licensing class bought and not booked yet (cancelled ones are given back). */
+    private function checkPreLicensing(Student $student, ?Lesson $ignore): ?string
+    {
+        $bought = $student->preLicensingBought();
+        if ($bought === 0) {
+            return __('El estudiante no tiene el curso Pre-Licensing. Agrégalo desde el Ledger antes de agendarlo.');
+        }
+
+        $booked = $student->lessons()->active()->where('type', Lesson::TYPE_PRE_LICENSING)
+            ->when($ignore, fn ($q) => $q->where('id', '!=', $ignore->id))
+            ->count();
+
+        return $booked >= $bought ? __('El estudiante ya agendó todas sus clases Pre-Licensing.') : null;
     }
 
     /** Package rules for driving lessons. */

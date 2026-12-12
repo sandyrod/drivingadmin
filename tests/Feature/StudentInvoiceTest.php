@@ -122,7 +122,8 @@ class StudentInvoiceTest extends TestCase
     public function test_existing_charges_become_invoices_with_the_same_number(): void
     {
         $student = $this->makeStudent($this->pkg('Basic 5', 5, 300));
-        \Illuminate\Support\Facades\Artisan::call('migrate:rollback', ['--step' => 1]);
+        \Illuminate\Support\Facades\Artisan::call('migrate:rollback', ['--path' => 'database/migrations/2026_12_07_000000_create_student_invoices_table.php']);
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasTable('student_invoices'));
 
         foreach ([7, 12] as $id) {
             \Illuminate\Support\Facades\DB::table('student_charges')->insert([

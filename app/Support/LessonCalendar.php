@@ -41,6 +41,12 @@ class LessonCalendar
                 : __('ROAD TEST (examen de manejo) - :school', ['school' => config('app.name')]);
         }
 
+        if ($lesson->isPreLicensing()) {
+            return $role === 'instructor'
+                ? __('Clase Pre-Licensing con :name', ['name' => self::studentName($lesson)])
+                : __('Clase Pre-Licensing (5 horas) - :school', ['school' => config('app.name')]);
+        }
+
         return $role === 'instructor'
             ? __('Clase de manejo con :name', ['name' => self::studentName($lesson)])
             : __('Clase de manejo - :school', ['school' => config('app.name')]);

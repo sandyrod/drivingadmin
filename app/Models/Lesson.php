@@ -20,6 +20,12 @@ class Lesson extends Model
 
     public const TYPE_LESSON = 'lesson';
     public const TYPE_ROAD_TEST = 'road_test';
+    public const TYPE_PRE_LICENSING = 'pre_licensing';
+
+    public const TYPES = [self::TYPE_LESSON, self::TYPE_ROAD_TEST, self::TYPE_PRE_LICENSING];
+
+    /** Length of the Pre-Licensing course (one 5-hour class). It doesn't use package lessons. */
+    public const PRE_LICENSING_MINUTES = 300;
 
     /** Durations (minutes) for a road test appointment. Road tests don't use package lessons. */
     public const ROAD_TEST_DURATIONS = [30, 45, 60, 90, 120];
@@ -91,6 +97,11 @@ class Lesson extends Model
     public function isRoadTest(): bool
     {
         return $this->type === self::TYPE_ROAD_TEST;
+    }
+
+    public function isPreLicensing(): bool
+    {
+        return $this->type === self::TYPE_PRE_LICENSING;
     }
 
     /** Google Maps link for the road test site. */

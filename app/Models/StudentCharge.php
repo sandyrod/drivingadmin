@@ -33,6 +33,11 @@ class StudentCharge extends Model
         return $this->belongsTo(Student::class);
     }
 
+    public function package()
+    {
+        return $this->belongsTo(Package::class);
+    }
+
     public function invoice()
     {
         return $this->belongsTo(StudentInvoice::class, 'student_invoice_id');

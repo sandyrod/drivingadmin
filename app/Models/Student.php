@@ -225,6 +225,30 @@ class Student extends Model
     }
 
     /**
+     * Pre-Licensing classes (5 h) bought, by package: the enrollment package and every invoice line
+     * whose catalog package includes the course (one class per unit). [['name' => ..., 'count' => n], ...]
+     */
+    public function preLicensingPacks(): array
+    {
+        $packs = [];
+        if ($this->package_id && $this->packageModel?->includes_prelicensing) {
+            $packs[] = ['name' => $this->package, 'count' => 1];
+        }
+        foreach ($this->charges as $c) {
+            if ($c->package?->includes_prelicensing) {
+                $packs[] = ['name' => $c->description, 'count' => max(1, (int) $c->quantity)];
+            }
+        }
+
+        return $packs;
+    }
+
+    public function preLicensingBought(): int
+    {
+        return array_sum(array_column($this->preLicensingPacks(), 'count'));
+    }
+
+    /**
      * Minutes already used from the package (booked, completed or missed lessons).
      */
     public function usedLessonMinutes(): int
@@ -291,6 +315,8 @@ class Student extends Model
             'notes' => $this->notes->map->toDashboardArray()->values()->all(),
             // Additional packages (cost and package_lessons above already include them)
             'charges' => $this->charges->map->toDashboardArray()->values()->all(),
+            // Pre-Licensing classes bought (booked ones are counted from the lessons)
+            'prelicensing' => $this->preLicensingPacks(),
             'license' => $activeLicense ? [
                 'license_number' => $activeLicense->license_number,
                 'expiration_date' => $activeLicense->expiration_date,

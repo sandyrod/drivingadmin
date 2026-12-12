@@ -114,7 +114,7 @@
                     <!-- Type: driving lesson or road test -->
                     <div>
                         <span class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">{{ __('Tipo') }}</span>
-                        <div class="grid grid-cols-2 gap-2" id="lesson-type-group">
+                        <div class="grid grid-cols-3 gap-2" id="lesson-type-group">
                             <label class="cursor-pointer">
                                 <input type="radio" name="lesson-type" value="lesson" checked onchange="handleLessonTypeChange()" class="peer sr-only">
                                 <span class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-slate-800 text-xs font-bold text-slate-400 transition peer-checked:bg-amber-500 peer-checked:border-amber-500 peer-checked:text-slate-950">
@@ -125,6 +125,12 @@
                                 <input type="radio" name="lesson-type" value="road_test" onchange="handleLessonTypeChange()" class="peer sr-only">
                                 <span class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-violet-500/40 text-xs font-bold text-violet-400 transition peer-checked:bg-violet-600 peer-checked:border-violet-600 peer-checked:text-white">
                                     <i class="fa-solid fa-flag-checkered"></i> Road Test
+                                </span>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="lesson-type" value="pre_licensing" onchange="handleLessonTypeChange()" class="peer sr-only">
+                                <span class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-teal-500/40 text-xs font-bold text-teal-400 transition peer-checked:bg-teal-600 peer-checked:border-teal-600 peer-checked:text-white">
+                                    <i class="fa-solid fa-chalkboard-user"></i> Pre-Licensing
                                 </span>
                             </label>
                         </div>
@@ -330,6 +336,12 @@
                         </div>
                     </div>
                     <p id="pkg-duration-hint" class="text-xs text-slate-500 -mt-2"></p>
+
+                    <label class="flex items-start gap-2 text-sm text-slate-300 select-none cursor-pointer">
+                        <input type="checkbox" id="pkg-prelicensing" class="w-4 h-4 mt-0.5 accent-teal-500">
+                        <span>{{ __('Incluye el curso Pre-Licensing') }}
+                            <span class="block text-xs text-slate-500">{{ __('Cada unidad comprada da una clase Pre-Licensing de 5 horas para agendar.') }}</span></span>
+                    </label>
 
                     <label class="flex items-center gap-2 text-sm text-slate-300 select-none cursor-pointer">
                         <input type="checkbox" id="pkg-active" checked class="w-4 h-4 accent-amber-500">

@@ -29,8 +29,8 @@
                     const who = l.instructor_id == instructorId && l.student_id == studentId
                         ? __('Instructor y estudiante')
                         : (l.instructor_id == instructorId ? `${__('Instructor')} · ${esc(l.student_name)}` : `${__('Estudiante')} · ${esc(l.instructor_name)}`);
-                    const rt = isRoadTest(l);
-                    return `<li class="flex items-center justify-between gap-2 ${rt ? 'rounded-md bg-violet-500/15 px-2 py-1 -mx-2' : ''}"><span class="font-mono font-bold ${rt ? 'text-violet-300' : 'text-slate-200'}">${l.time}–${l.end_time}${rt ? ' <span class="font-sans text-[10px] font-black">ROAD TEST</span>' : ''}</span><span class="text-slate-500 truncate">${who}</span></li>`;
+                    const rt = isRoadTest(l), pre = isPreLicensing(l);
+                    return `<li class="flex items-center justify-between gap-2 ${rt ? 'rounded-md bg-violet-500/15 px-2 py-1 -mx-2' : pre ? 'rounded-md bg-teal-500/15 px-2 py-1 -mx-2' : ''}"><span class="font-mono font-bold ${rt ? 'text-violet-300' : pre ? 'text-teal-300' : 'text-slate-200'}">${l.time}–${l.end_time}${rt ? ' <span class="font-sans text-[10px] font-black">ROAD TEST</span>' : pre ? ' <span class="font-sans text-[10px] font-black">PRE-LICENSING</span>' : ''}</span><span class="text-slate-500 truncate">${who}</span></li>`;
                 }).join('')
                 : `<li class="text-slate-500">${__('Sin clases ese día. Todo el horario está libre.')}</li>`;
 
@@ -88,6 +88,8 @@
                     const toastVars = { student: res.lesson.student_name, instructor: res.lesson.instructor_name, date: res.lesson.date, time: res.lesson.time };
                     showToast(isRoadTest(res.lesson)
                         ? (rescheduling ? __('Road Test reprogramado(a): :student con :instructor, :date :time.', toastVars) : __('Road Test agendado(a): :student con :instructor, :date :time.', toastVars))
+                        : isPreLicensing(res.lesson)
+                        ? (rescheduling ? __('Pre-Licensing reprogramado: :student con :instructor, :date :time.', toastVars) : __('Pre-Licensing agendado: :student con :instructor, :date :time.', toastVars))
                         : (rescheduling ? __('Clase reprogramado(a): :student con :instructor, :date :time.', toastVars) : __('Clase agendado(a): :student con :instructor, :date :time.', toastVars)), 'success');
                     showLessonNotifications(res.notifications);
                     if (rescheduling) {
@@ -106,23 +108,28 @@
 
         function setLessonFormMode(rescheduling) {
             const roadTest = getLessonType() === 'road_test';
+            const pre = getLessonType() === 'pre_licensing';
             document.getElementById('lesson-form-title').textContent = roadTest
                 ? (rescheduling ? __('Reprogramar Road Test') : __('Agendar Road Test'))
+                : pre ? (rescheduling ? __('Reprogramar Pre-Licensing') : __('Agendar clase Pre-Licensing'))
                 : (rescheduling ? __('Reprogramar Clase') : __('Agendar Clase de Manejo'));
             document.getElementById('lesson-form-subtitle').textContent = roadTest
                 ? __('Examen de carretera: instructor, fecha, hora y sitio del examen.')
+                : pre ? __('Curso Pre-Licensing de :duration: instructor, fecha y hora.', { duration: formatMinutes(PRE_LICENSING_MINUTES) })
                 : (rescheduling
                     ? __('Cambia instructor, fecha, hora o duración de la clase.')
                     : __('Asigna instructor, fecha y hora según las clases del paquete del estudiante.'));
-            document.getElementById('lesson-form-icon').className = `fa-solid ${rescheduling ? 'fa-pen-to-square' : (roadTest ? 'fa-flag-checkered' : 'fa-calendar-plus')} ${roadTest ? 'text-violet-400' : 'text-amber-500'}`;
-            document.getElementById('lesson-submit-text').textContent = rescheduling ? __('Guardar Cambios') : (roadTest ? __('Agendar Road Test') : __('Agendar Clase'));
+            document.getElementById('lesson-form-icon').className = `fa-solid ${rescheduling ? 'fa-pen-to-square' : (roadTest ? 'fa-flag-checkered' : pre ? 'fa-chalkboard-user' : 'fa-calendar-plus')} ${roadTest ? 'text-violet-400' : pre ? 'text-teal-400' : 'text-amber-500'}`;
+            document.getElementById('lesson-submit-text').textContent = rescheduling ? __('Guardar Cambios') : (roadTest ? __('Agendar Road Test') : pre ? __('Agendar Pre-Licensing') : __('Agendar Clase'));
             const submitBtn = document.getElementById('lesson-submit-btn');
             submitBtn.classList.toggle('bg-violet-600', roadTest);
             submitBtn.classList.toggle('hover:bg-violet-700', roadTest);
-            submitBtn.classList.toggle('text-white', roadTest);
-            submitBtn.classList.toggle('bg-amber-500', !roadTest);
-            submitBtn.classList.toggle('hover:bg-amber-600', !roadTest);
-            submitBtn.classList.toggle('text-slate-950', !roadTest);
+            submitBtn.classList.toggle('bg-teal-600', pre);
+            submitBtn.classList.toggle('hover:bg-teal-700', pre);
+            submitBtn.classList.toggle('text-white', roadTest || pre);
+            submitBtn.classList.toggle('bg-amber-500', !roadTest && !pre);
+            submitBtn.classList.toggle('hover:bg-amber-600', !roadTest && !pre);
+            submitBtn.classList.toggle('text-slate-950', !roadTest && !pre);
             document.querySelectorAll('input[name="lesson-type"]').forEach(r => { r.disabled = rescheduling; });
             document.getElementById('lesson-student').disabled = rescheduling;
             document.getElementById('lesson-edit-banner').classList.toggle('hidden', !rescheduling);
@@ -133,7 +140,7 @@
             if (!lesson || lesson.status !== 'scheduled') return;
 
             editingLessonId = dbId;
-            setLessonType(isRoadTest(lesson) ? 'road_test' : 'lesson');
+            setLessonType(lesson.type || 'lesson');
             initAgenda();
 
             document.getElementById('lesson-student').value = lesson.student_id;
@@ -401,18 +408,18 @@
                 lessons.filter(l => l.instructor_id === i.db_id && l.date === d && calActive(l)).forEach(l => {
                     const start = calMin(l.time), end = calMin(l.end_time) || 24 * 60;
                     const movable = l.status === 'scheduled';
-                    const roadTest = isRoadTest(l);
-                    const bg = l.status === 'completed' ? '#64748b' : l.status === 'no_show' ? '#dc2626' : roadTest ? '#7c3aed' : calColor(i);
-                    const icon = l.status === 'completed' ? 'fa-check' : l.status === 'no_show' ? 'fa-user-xmark' : roadTest ? 'fa-flag-checkered' : 'fa-car';
+                    const roadTest = isRoadTest(l), pre = isPreLicensing(l);
+                    const bg = l.status === 'completed' ? '#64748b' : l.status === 'no_show' ? '#dc2626' : roadTest ? '#7c3aed' : pre ? '#0d9488' : calColor(i);
+                    const icon = l.status === 'completed' ? 'fa-check' : l.status === 'no_show' ? 'fa-user-xmark' : roadTest ? 'fa-flag-checkered' : pre ? 'fa-chalkboard-user' : 'fa-car';
                     const h = Math.max(CAL_SLOT_PX, px(end) - px(start)) - 2;
                     layers += `<div ${movable ? `draggable="true" ondragstart="calDragStart(event, ${l.db_id})" ondragend="calDragEnd(event)"` : ''}
                         onclick="calSelect(event, ${l.db_id})"
                         class="cal-lesson absolute left-0.5 right-0.5 z-[5] rounded-md px-1.5 py-1 text-[10px] leading-tight text-white overflow-hidden shadow-md ${movable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${calSelectedId === l.db_id ? 'ring-2 ring-amber-400' : ''}"
                         style="top:${px(start) + 1}px; height:${h}px; background:${bg}"
-                        title="${esc(`${l.student_name} · ${calTime12(start)} – ${calTime12(end)} · ${roadTest ? 'Road Test' : __('Clase')} (${lessonStatusLabel(l.status)})${movable ? ` · ${__('Arrastra para mover')}` : ''}`)}">
+                        title="${esc(`${l.student_name} · ${calTime12(start)} – ${calTime12(end)} · ${roadTest || pre ? lessonTypeLabel(l) : __('Clase')} (${lessonStatusLabel(l.status)})${movable ? ` · ${__('Arrastra para mover')}` : ''}`)}">
                         <p class="font-bold whitespace-nowrap"><i class="fa-solid ${icon}"></i> ${calTime12(start)}</p>
                         <p class="font-bold uppercase break-words">${esc(l.student_name)}</p>
-                        ${h > 44 ? `<p class="opacity-85 truncate">${roadTest ? 'Road Test' : __('Clase :min min', { min: l.duration_minutes })}</p>` : ''}
+                        ${h > 44 ? `<p class="opacity-85 truncate">${roadTest || pre ? lessonTypeLabel(l) : __('Clase :min min', { min: l.duration_minutes })}</p>` : ''}
                     </div>`;
                 });
 
@@ -452,7 +459,7 @@
 
             const overlaps = l => l.date === date && calActive(l) && (!lesson || l.db_id !== lesson.db_id)
                 && calMin(l.time) < end && (calMin(l.end_time) || 24 * 60) > start;
-            if (lessons.some(l => l.instructor_id === insId && overlaps(l))) return __('El instructor ya tiene una clase en ese horario.');
+            if (lessons.some(l => l.instructor_id === insId && overlaps(l) && !sharesPreLicensingSession(l, lesson?.type, date, start, end))) return __('El instructor ya tiene una clase en ese horario.');
             if (lesson && lessons.some(l => l.student_id === lesson.student_id && overlaps(l))) return __('El estudiante ya tiene una clase en ese horario.');
             return null;
         }
@@ -601,7 +608,7 @@
             box.innerHTML = `
                 <div class="px-4 py-3 flex flex-wrap items-center gap-x-6 gap-y-2 bg-slate-950/40 text-sm">
                     <div>
-                        <p class="font-bold text-slate-100">${esc(l.student_name)} ${roadTest ? '<span class="ml-1 text-[10px] bg-violet-600 text-white px-1.5 py-0.5 rounded">ROAD TEST</span>' : ''}</p>
+                        <p class="font-bold text-slate-100">${esc(l.student_name)} ${roadTest ? '<span class="ml-1 text-[10px] bg-violet-600 text-white px-1.5 py-0.5 rounded">ROAD TEST</span>' : ''}${isPreLicensing(l) ? '<span class="ml-1 text-[10px] bg-teal-600 text-white px-1.5 py-0.5 rounded">PRE-LICENSING</span>' : ''}</p>
                         <p class="text-xs text-slate-400">${calDayText(l.date)} · ${calTime12(calMin(l.time))} – ${calTime12(calMin(l.end_time))} · ${esc(l.instructor_name)}${l.vehicle ? ' · ' + esc(l.vehicle) : ''}</p>
                         ${student?.phone ? `<p class="text-xs text-slate-400"><i class="fa-solid fa-phone"></i> ${esc(student.phone)}</p>` : ''}
                         ${roadTest && l.location ? `<p class="text-xs text-slate-400"><i class="fa-solid fa-location-dot"></i> ${esc(l.location)}</p>` : ''}
@@ -638,14 +645,16 @@
                 thClass: th,
                 rowClass: l => isRoadTest(l)
                     ? 'border-b border-violet-500/30 bg-violet-500/10 hover:bg-violet-500/20 border-l-4 border-l-violet-500 transition duration-150'
+                    : isPreLicensing(l)
+                    ? 'border-b border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 border-l-4 border-l-teal-500 transition duration-150'
                     : 'border-b border-slate-800/40 hover:bg-slate-800/20 transition duration-150',
                 rows: () => lessons,
                 emptyText: __('No hay clases agendadas'),
                 searchPlaceholder: __('Buscar por estudiante, instructor, vehículo o notas...'),
-                searchExtra: l => [l.notes, l.vehicle, l.location, isRoadTest(l) ? 'road test' : ''],
+                searchExtra: l => [l.notes, l.vehicle, l.location, isRoadTest(l) ? 'road test' : '', isPreLicensing(l) ? 'pre-licensing' : ''],
                 dateField: l => l.date,
                 filters: [
-                    { id: 'type', label: __('Tipo'), value: l => l.type, format: t => t === 'road_test' ? 'Road Test' : __('Clase de manejo') },
+                    { id: 'type', label: __('Tipo'), value: l => l.type, format: t => lessonTypeLabel({ type: t }) },
                     { id: 'status', label: __('Estado'), value: l => l.status, format: lessonStatusLabel },
                     { id: 'instructor', label: __('Instructor'), value: l => l.instructor_name },
                 ],
@@ -669,9 +678,9 @@
                     return `
                         <td class="px-4 py-3 font-mono text-xs text-slate-300 whitespace-nowrap">${esc(l.date)}</td>
                         <td class="px-4 py-3 font-mono text-xs font-bold text-slate-100 whitespace-nowrap">${esc(l.time)}–${esc(l.end_time)}</td>
-                        <td class="px-4 py-3 font-semibold text-slate-200">${isRoadTest(l) ? '<span class="inline-flex items-center gap-1 bg-violet-600 text-white text-[10px] font-black px-2 py-0.5 rounded mb-1"><i class="fa-solid fa-flag-checkered"></i> ROAD TEST</span><br>' : ''}${esc(l.student_name)}${isRoadTest(l) && l.location ? `<span class="block text-[11px] font-normal text-violet-300 mt-0.5"><i class="fa-solid fa-location-dot"></i> ${esc(l.location)}</span><span class="flex gap-3 text-[10px] font-normal mt-0.5">${mapLinks(l.location)}</span>` : ''}${l.notes ? `<span class="block text-[10px] font-normal text-slate-500 italic truncate max-w-[14rem]" title="${esc(l.notes)}">${esc(l.notes)}</span>` : ''}</td>
+                        <td class="px-4 py-3 font-semibold text-slate-200">${isRoadTest(l) ? '<span class="inline-flex items-center gap-1 bg-violet-600 text-white text-[10px] font-black px-2 py-0.5 rounded mb-1"><i class="fa-solid fa-flag-checkered"></i> ROAD TEST</span><br>' : ''}${isPreLicensing(l) ? '<span class="inline-flex items-center gap-1 bg-teal-600 text-white text-[10px] font-black px-2 py-0.5 rounded mb-1"><i class="fa-solid fa-chalkboard-user"></i> PRE-LICENSING</span><br>' : ''}${esc(l.student_name)}${isRoadTest(l) && l.location ? `<span class="block text-[11px] font-normal text-violet-300 mt-0.5"><i class="fa-solid fa-location-dot"></i> ${esc(l.location)}</span><span class="flex gap-3 text-[10px] font-normal mt-0.5">${mapLinks(l.location)}</span>` : ''}${l.notes ? `<span class="block text-[10px] font-normal text-slate-500 italic truncate max-w-[14rem]" title="${esc(l.notes)}">${esc(l.notes)}</span>` : ''}</td>
                         <td class="px-4 py-3 text-slate-300">${esc(l.instructor_name)}${l.vehicle ? `<span class="block text-[10px] text-slate-500">${esc(l.vehicle)}</span>` : ''}</td>
-                        <td class="px-4 py-3 text-slate-400 whitespace-nowrap">${isRoadTest(l) ? formatMinutes(l.duration_minutes) : `${lessonsText(l.duration_minutes)}<span class="block text-[10px] text-slate-500">${formatMinutes(l.duration_minutes)}</span>`}</td>
+                        <td class="px-4 py-3 text-slate-400 whitespace-nowrap">${!isDrivingLesson(l) ? formatMinutes(l.duration_minutes) : `${lessonsText(l.duration_minutes)}<span class="block text-[10px] text-slate-500">${formatMinutes(l.duration_minutes)}</span>`}</td>
                         <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${st.cls}">${st.label}</span></td>
                         <td class="px-4 py-3 text-center space-x-1 whitespace-nowrap">${actions}</td>`;
                 },
@@ -737,6 +746,7 @@
             document.getElementById('pkg-name').value = pkg.name;
             document.getElementById('pkg-description').value = pkg.description || '';
             document.getElementById('pkg-lessons').value = pkg.lessons;
+            document.getElementById('pkg-prelicensing').checked = !!pkg.includes_prelicensing;
             document.getElementById('pkg-price').value = pkg.price;
             document.getElementById('pkg-active').checked = pkg.is_active;
             document.getElementById('pkg-landing').checked = pkg.show_on_landing;
@@ -790,6 +800,7 @@
                 name: document.getElementById('pkg-name').value.trim(),
                 description: document.getElementById('pkg-description').value.trim() || null,
                 lessons: parseInt(document.getElementById('pkg-lessons').value, 10),
+                includes_prelicensing: document.getElementById('pkg-prelicensing').checked,
                 price: parseFloat(document.getElementById('pkg-price').value),
                 is_active: document.getElementById('pkg-active').checked,
                 show_on_landing: document.getElementById('pkg-landing').checked,
@@ -871,6 +882,7 @@
             if (p.sort_order) chips.push(chip('bg-slate-800 text-slate-400', 'fa-arrow-down-1-9', __('Orden :n', { n: p.sort_order })));
             if (!p.show_on_landing) chips.push(chip('bg-slate-800 text-slate-500', 'fa-eye-slash', __('Oculto en la web')));
             if (p.is_featured) chips.push(chip('bg-amber-500/10 text-amber-500', 'fa-star', p.badge_text || __('Destacado')));
+            if (p.includes_prelicensing) chips.push(chip('bg-teal-500/10 text-teal-400', 'fa-chalkboard-user', 'Pre-Licensing'));
             if (p.is_individual_service) chips.push(chip('bg-sky-500/10 text-sky-400', 'fa-list', p.service_group || __('Servicio individual')));
             const sale = packageSaleState(p);
             const until = p.sale_ends_on ? ' ' + __('hasta :date', { date: pkgDate(p.sale_ends_on) }) : '';

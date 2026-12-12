@@ -10,6 +10,7 @@ class Package extends Model
         'name',
         'description',
         'lessons',
+        'includes_prelicensing',
         'price',
         'is_active',
         'show_on_landing',
@@ -28,6 +29,7 @@ class Package extends Model
     {
         return [
             'lessons' => 'integer',
+            'includes_prelicensing' => 'boolean',
             'price' => 'decimal:2',
             'is_active' => 'boolean',
             'show_on_landing' => 'boolean',
@@ -80,6 +82,7 @@ class Package extends Model
             'name' => $this->name,
             'description' => $this->description,
             'lessons' => (int) $this->lessons,
+            'includes_prelicensing' => (bool) $this->includes_prelicensing,
             'price' => (float) $this->price,
             'current_price' => $this->currentPrice(),
             'is_active' => (bool) $this->is_active,

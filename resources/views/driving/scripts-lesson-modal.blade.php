@@ -16,20 +16,26 @@
             return lem.draft || lessons.find(l => l.db_id === lem.lessonId);
         }
 
-        // Book one of the lessons left in the student's package (Lessons tab → "Por agendar")
-        function openLessonBooker(studentDbId) {
+        // Book one of the lessons left in the student's package, or a Pre-Licensing class (Lessons tab → "Por agendar")
+        function openLessonBooker(studentDbId, type = 'lesson') {
             const student = students.find(s => s.db_id === Number(studentDbId));
             if (!student) return;
-            const remaining = studentRemainingMinutes(student);
-            const minutes = LESSON_DURATIONS.find(v => v === LESSON_MINUTES && v <= remaining)
-                || LESSON_DURATIONS.filter(v => v <= remaining).pop();
-            if (!minutes) return showToast(__('El estudiante ya usó todas las clases de su paquete.'), 'warning');
+            let minutes;
+            if (type === 'pre_licensing') {
+                if (studentPreLicensingLeft(student) <= 0) return showToast(__('El estudiante ya agendó todas sus clases Pre-Licensing.'), 'warning');
+                minutes = PRE_LICENSING_MINUTES;
+            } else {
+                const remaining = studentRemainingMinutes(student);
+                minutes = LESSON_DURATIONS.find(v => v === LESSON_MINUTES && v <= remaining)
+                    || LESSON_DURATIONS.filter(v => v <= remaining).pop();
+                if (!minutes) return showToast(__('El estudiante ya usó todas las clases de su paquete.'), 'warning');
+            }
 
             const today = todayLocal();
             lem = {
                 lessonId: 0,
                 draft: {
-                    db_id: 0, student_id: student.db_id, student_name: student.name, type: 'lesson', status: 'scheduled',
+                    db_id: 0, student_id: student.db_id, student_name: student.name, type, status: 'scheduled',
                     duration_minutes: minutes, instructor_id: student.preferred_instructor_id || 0,
                     date: today, time: '', end_time: '', notes: '', location: '',
                 },
@@ -100,6 +106,7 @@
         // Durations offered: road tests any; lessons only what fits in the package (this lesson's time is given back)
         function lemDurations(l) {
             if (isRoadTest(l)) return ROAD_TEST_DURATIONS.map(v => ({ v, ok: true }));
+            if (isPreLicensing(l)) return [{ v: PRE_LICENSING_MINUTES, ok: true }];
             const student = students.find(s => s.db_id === l.student_id);
             const own = l.db_id ? l.duration_minutes : 0;   // a new lesson has no time to give back
             const fits = (student ? studentRemainingMinutes(student) : 0) + own;
@@ -126,7 +133,7 @@
 
             const others = lemDayLessons(l, date).filter(x => x.instructor_id === insId || x.student_id === l.student_id);
             const overlaps = (x, from, to) => calMin(x.time) < to && (calMin(x.end_time) || 24 * 60) > from;
-            if (others.some(x => x.instructor_id === insId && overlaps(x, start, end))) return __('El instructor ya tiene una clase en ese horario.');
+            if (others.some(x => x.instructor_id === insId && overlaps(x, start, end) && !sharesPreLicensingSession(x, l.type, date, start, end))) return __('El instructor ya tiene una clase en ese horario.');
             if (others.some(x => x.student_id === l.student_id && overlaps(x, start, end))) return __('El estudiante ya tiene una clase en ese horario.');
 
             // Free time around road tests
@@ -228,6 +235,7 @@
             if (!lem || !l) return closeLessonEditor();
 
             const roadTest = isRoadTest(l);
+            const pre = isPreLicensing(l);
             const scheduled = l.status === 'scheduled';
             const statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${(LESSON_STATUS[l.status] || {}).cls || ''}">${esc(lessonStatusLabel(l.status))}</span>`;
 
@@ -235,15 +243,19 @@
             if (isNew) {
                 const student = students.find(s => s.db_id === l.student_id);
                 document.getElementById('lem-title').innerHTML = `
-                    <i class="fa-solid fa-calendar-plus text-emerald-500"></i>
-                    <span class="truncate">${__('Agendar Clase de Manejo')} · ${esc(l.student_name)}</span>`;
-                document.getElementById('lem-subtitle').textContent = __('Clases por agendar del paquete: :left', {
-                    left: lessonsText(student ? studentRemainingMinutes(student) : 0),
-                });
+                    <i class="fa-solid ${pre ? 'fa-chalkboard-user text-teal-400' : 'fa-calendar-plus text-emerald-500'}"></i>
+                    <span class="truncate">${pre ? __('Agendar clase Pre-Licensing') : __('Agendar Clase de Manejo')} · ${esc(l.student_name)}</span>`;
+                document.getElementById('lem-subtitle').textContent = pre
+                    ? __('Clase de :duration. Por agendar: :left. Varios estudiantes pueden compartir la misma sesión.', {
+                        duration: formatMinutes(PRE_LICENSING_MINUTES), left: student ? studentPreLicensingLeft(student) : 0,
+                    })
+                    : __('Clases por agendar del paquete: :left', {
+                        left: lessonsText(student ? studentRemainingMinutes(student) : 0),
+                    });
             } else {
                 document.getElementById('lem-title').innerHTML = `
-                    <i class="fa-solid ${roadTest ? 'fa-flag-checkered text-violet-400' : 'fa-pen-to-square text-amber-500'}"></i>
-                    <span class="truncate">${roadTest ? __('Reprogramar Road Test') : __('Reprogramar Clase')} · ${esc(l.student_name)}</span> ${statusBadge}`;
+                    <i class="fa-solid ${roadTest ? 'fa-flag-checkered text-violet-400' : pre ? 'fa-chalkboard-user text-teal-400' : 'fa-pen-to-square text-amber-500'}"></i>
+                    <span class="truncate">${roadTest ? __('Reprogramar Road Test') : pre ? __('Reprogramar Pre-Licensing') : __('Reprogramar Clase')} · ${esc(l.student_name)}</span> ${statusBadge}`;
                 document.getElementById('lem-subtitle').textContent = __('Actualmente: :day :from – :to con :instructor', {
                     day: calDayText(l.date), from: calTime12(calMin(l.time)), to: calTime12(calMin(l.end_time) || 24 * 60), instructor: l.instructor_name,
                 }) + (l.vehicle ? ` · ${l.vehicle}` : '');
@@ -273,7 +285,7 @@
             const typedLocation = document.getElementById('lem-location')?.dataset.lesson == l.db_id ? document.getElementById('lem-location').value : (l.location || '');
 
             const durOptions = lemDurations(l).map(({ v, ok }) => {
-                const label = roadTest ? formatMinutes(v)
+                const label = roadTest || pre ? formatMinutes(v)
                     : (v === LESSON_MINUTES ? __('1 clase (:min min)', { min: v }) : __(':n clases seguidas (:duration)', { n: v / LESSON_MINUTES, duration: formatMinutes(v) }));
                 return `<option value="${v}" ${v === lem.minutes ? 'selected' : ''} ${ok ? '' : 'disabled'}>${label}</option>`;
             }).join('');
@@ -314,6 +326,7 @@
                     <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded border border-slate-700 lem-off"></span> ${__('Bloqueado / fuera de horario')}</span>
                     <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-amber-500/25 border border-amber-500/50"></span> ${__('Ocupado (estudiante)')}</span>
                     <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded" style="background:#7c3aed"></span> Road Test</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded" style="background:#0d9488"></span> Pre-Licensing</span>
                 </div>
                 <div id="lem-scroll" class="mx-5 mb-4 border border-slate-800 rounded-xl overflow-auto" style="max-height: 58vh">
                     <div id="lem-grid">${lemGridHtml(l)}</div>
@@ -330,7 +343,7 @@
                     <p class="ml-auto text-xs ${lem.pick ? 'text-emerald-400 font-bold' : 'text-slate-500'}">${lemPickText(l)}</p>
                     <button type="button" onclick="closeLessonEditor()" class="${btn} bg-slate-800 text-slate-200 hover:bg-slate-700">${__('Cerrar')}</button>
                     <button type="button" id="lem-save" onclick="saveLessonEditor()" ${lem.pick ? '' : 'disabled'} class="${btn} bg-emerald-500 text-slate-950 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed">
-                        <i class="fa-solid fa-calendar-check"></i> ${__('Agendar clase')}</button>`;
+                        <i class="fa-solid fa-calendar-check"></i> ${pre ? __('Agendar Pre-Licensing') : __('Agendar clase')}</button>`;
                 return;
             }
 
@@ -443,13 +456,13 @@
                         const s = calMin(x.time), e = calMin(x.end_time) || 24 * 60;
                         const h = Math.max(LEM_SLOT_PX, px(e) - px(s)) - 2;
                         const sameStudent = x.student_id === l.student_id;
-                        const bg = x.status === 'completed' ? '#64748b' : x.status === 'no_show' ? '#dc2626' : isRoadTest(x) ? '#7c3aed' : (sameStudent ? '#d97706' : calColor(i));
+                        const bg = x.status === 'completed' ? '#64748b' : x.status === 'no_show' ? '#dc2626' : isRoadTest(x) ? '#7c3aed' : isPreLicensing(x) ? '#0d9488' : (sameStudent ? '#d97706' : calColor(i));
                         const phone = students.find(s2 => s2.db_id === x.student_id)?.phone;
                         layers += `<div class="absolute left-0.5 right-0.5 z-[5] rounded-md px-1.5 py-0.5 text-[10px] leading-tight text-white text-center overflow-hidden shadow pointer-events-none"
                             style="top:${px(s) + 1}px; height:${h}px; background:${bg}">
                             <p class="font-bold"><i class="fa-solid fa-lock text-[8px] opacity-80"></i> ${calTime12(s)}</p>
                             <p class="font-bold uppercase truncate">${esc(x.student_name)}</p>
-                            ${h > 40 ? `<p class="opacity-90 truncate">${isRoadTest(x) ? 'Road Test' : __('Clase :min min', { min: x.duration_minutes })}</p>` : ''}
+                            ${h > 40 ? `<p class="opacity-90 truncate">${!isDrivingLesson(x) ? lessonTypeLabel(x) : __('Clase :min min', { min: x.duration_minutes })}</p>` : ''}
                             ${h > 54 && phone ? `<p class="opacity-90 truncate">${esc(phone)}</p>` : ''}
                         </div>`;
                     });
@@ -528,6 +541,8 @@
                 const vars = { student: res.lesson.student_name, instructor: res.lesson.instructor_name, date: res.lesson.date, time: res.lesson.time };
                 showToast(isRoadTest(res.lesson)
                     ? __('Road Test reprogramado(a): :student con :instructor, :date :time.', vars)
+                    : isPreLicensing(res.lesson)
+                    ? __('Pre-Licensing reprogramado: :student con :instructor, :date :time.', vars)
                     : __('Clase reprogramado(a): :student con :instructor, :date :time.', vars), 'success');
                 showLessonNotifications(res.notifications);
                 closeLessonEditor();
@@ -548,7 +563,7 @@
             saveBtn.disabled = true;
             apiRequest('{{ url('lessons') }}', 'POST', {
                 student_id: l.student_id,
-                type: 'lesson',
+                type: l.type,
                 instructor_id: lem.pick.insId,
                 date: lem.pick.date,
                 time: calHhmm(lem.pick.start),
@@ -559,7 +574,9 @@
                 lessons.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 
                 const vars = { student: res.lesson.student_name, instructor: res.lesson.instructor_name, date: res.lesson.date, time: res.lesson.time };
-                showToast(__('Clase agendado(a): :student con :instructor, :date :time.', vars), 'success');
+                showToast(isPreLicensing(res.lesson)
+                    ? __('Pre-Licensing agendado: :student con :instructor, :date :time.', vars)
+                    : __('Clase agendado(a): :student con :instructor, :date :time.', vars), 'success');
                 showLessonNotifications(res.notifications);
                 closeLessonEditor();
                 lemRefreshPages(res);

@@ -78,6 +78,7 @@ class PackageController extends Controller
             'name' => ['required', 'string', 'max:100', Rule::unique('packages', 'name')->ignore($package?->id)],
             'description' => 'nullable|string|max:255',
             'lessons' => 'required|integer|min:0|max:200',
+            'includes_prelicensing' => 'nullable|boolean',
             'price' => 'required|numeric|min:0|max:99999.99',
             'is_active' => 'required|boolean',
             'show_on_landing' => 'required|boolean',
@@ -108,6 +109,7 @@ class PackageController extends Controller
         }
 
         $validated['name'] = trim($validated['name']);
+        $validated['includes_prelicensing'] = (bool) ($validated['includes_prelicensing'] ?? false);
         $validated['sort_order'] = (int) ($validated['sort_order'] ?? 0);
         $validated['badge_text'] = trim((string) ($validated['badge_text'] ?? '')) ?: null;
         $validated['service_group'] = $validated['is_individual_service']

@@ -134,9 +134,13 @@ class LessonNotification extends Notification
         return $this->lesson->isRoadTest() ? $masculine : $feminine;
     }
 
-    /** "clase de manejo" or "Road Test" */
+    /** "clase de manejo", "Road Test" or "clase Pre-Licensing" */
     private function what(): string
     {
+        if ($this->lesson->isPreLicensing()) {
+            return __('clase Pre-Licensing');
+        }
+
         return $this->lesson->isRoadTest() ? 'Road Test' : __('clase de manejo');
     }
 
@@ -162,6 +166,16 @@ class LessonNotification extends Notification
                 self::CANCELLED => __('El siguiente Road Test fue cancelado:'),
                 self::FINAL_REMINDER => __('Tu Road Test empieza en :minutes minutos.', ['minutes' => $this->minutesLeft()]),
                 default => __('Te recordamos que tienes un Road Test (examen de manejo) próximamente.'),
+            };
+        }
+
+        if ($this->lesson->isPreLicensing()) {
+            return match ($this->event) {
+                self::SCHEDULED => $this->role === 'instructor' ? __('Se te asignó una clase Pre-Licensing (curso de 5 horas).') : __('Tu clase Pre-Licensing (curso de 5 horas) quedó agendada.'),
+                self::RESCHEDULED => __('La clase Pre-Licensing cambió. Estos son los nuevos datos:'),
+                self::CANCELLED => __('La siguiente clase Pre-Licensing fue cancelada:'),
+                self::FINAL_REMINDER => __('Tu clase Pre-Licensing empieza en :minutes minutos.', ['minutes' => $this->minutesLeft()]),
+                default => __('Te recordamos que tienes la clase Pre-Licensing (curso de 5 horas) próximamente.'),
             };
         }
 

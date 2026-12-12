@@ -9,7 +9,9 @@
     $student = $l->student;
     $roadTest = $l->isRoadTest();
     $pickup = $student ? ($student->pickup_location ?: trim(implode(', ', array_filter([$student->address, $student->city, $student->state, $student->zip_code])))) : null;
-    $place = $roadTest ? $l->location : $pickup;
+    $preLicensing = $l->isPreLicensing();
+    // Pre-Licensing: the class is at the school, nobody is picked up
+    $place = $roadTest ? $l->location : ($preLicensing ? config('app.school_address') : $pickup);
     [$statusText, $statusCls] = $statusLabels[$l->status] ?? [$l->status, 'bg-slate-100 text-slate-600'];
 @endphp
 <article class="bg-white rounded-2xl border {{ $roadTest ? 'border-violet-300 ring-1 ring-violet-200' : 'border-slate-200' }} shadow-sm overflow-hidden">
@@ -20,6 +22,7 @@
         </div>
         <div class="text-right space-y-1">
             @if($roadTest)<span class="inline-block bg-violet-600 text-white text-[10px] font-black px-2 py-0.5 rounded">ROAD TEST</span>@endif
+            @if($preLicensing)<span class="inline-block bg-teal-600 text-white text-[10px] font-black px-2 py-0.5 rounded">PRE-LICENSING</span>@endif
             <span class="block text-[10px] font-bold px-2 py-0.5 rounded-full {{ $statusCls }}">{{ $statusText }}</span>
         </div>
     </div>
@@ -35,7 +38,7 @@
         @endif
         @if($place)
             <p class="text-slate-600"><i class="fa-solid fa-location-dot text-brand w-4"></i>
-                <span class="text-xs font-bold uppercase text-slate-400">{{ $roadTest ? __('Examen') : __('Recoger en') }}:</span> {{ $place }}</p>
+                <span class="text-xs font-bold uppercase text-slate-400">{{ $roadTest ? __('Examen') : ($preLicensing ? __('Lugar') : __('Recoger en')) }}:</span> {{ $place }}</p>
             <p class="flex gap-4 text-xs pl-5">
                 <a href="{{ \App\Models\Lesson::googleMapsUrl($place) }}" target="_blank" rel="noopener" class="text-brand font-semibold"><i class="fa-solid fa-map-location-dot"></i> Google Maps</a>
                 <a href="{{ \App\Models\Lesson::appleMapsUrl($place) }}" target="_blank" rel="noopener" class="text-brand font-semibold"><i class="fa-brands fa-apple"></i> Apple Maps</a>

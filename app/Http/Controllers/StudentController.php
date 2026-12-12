@@ -30,6 +30,7 @@ class StudentController extends Controller
             'packageModel',
             'notes.user',
             'charges.invoice',
+            'charges.package',
         ])->withSum(['lessons as used_minutes' => fn ($q) => $q->usingPackage()], 'duration_minutes')
             ->orderByDesc('id')   // newest students first
             ->get();
