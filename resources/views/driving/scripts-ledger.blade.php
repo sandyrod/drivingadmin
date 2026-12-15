@@ -35,7 +35,8 @@
                 })),
                 ...ownPayments.map(p => ({
                     kind: 'payment', date: p.payment_date, ref: p.id, charge: 0, payment: p.amount, order: 1, id: p.db_id,
-                    method: paymentMethodLabel(p.payment_method), notes: p.notes,
+                    method: paymentMethodLabel(p.payment_method),
+                    notes: [p.invoice_number ? __('Aplicado a :number', { number: p.invoice_number }) : '', p.notes].filter(Boolean).join(' · '),
                     print: () => `printReceipt(${p.db_id})`,
                 })),
             ];
@@ -168,15 +169,24 @@
             const student = invoiceStudent(invoiceDbId);
             const inv = student?.invoices.find(i => i.db_id === invoiceDbId);
             if (!inv) return;
-            const question = inv.voided
+            const linked = payments.filter(p => p.invoice_id === invoiceDbId);
+            const question = (inv.voided
                 ? __('¿Eliminar la factura anulada :number?\n\nDejará de mostrarse en todas las pantallas. Esto no se puede deshacer.', { number: inv.number })
-                : __('¿Eliminar la factura :number por :amount?\n\nDejará de mostrarse en todas las pantallas y su monto, sus clases y servicios dejarán de contar en la cuenta del estudiante. Esto no se puede deshacer.', { number: inv.number, amount: money(inv.amount) });
+                : __('¿Eliminar la factura :number por :amount?\n\nDejará de mostrarse en todas las pantallas y su monto, sus clases y servicios dejarán de contar en la cuenta del estudiante. Esto no se puede deshacer.', { number: inv.number, amount: money(inv.amount) }))
+                + (linked.length ? '\n\n' + __('También se eliminarán :n abono(s) aplicados a esta factura por :amount: :list', {
+                    n: linked.length, amount: money(linked.reduce((sum, p) => sum + p.amount, 0)), list: linked.map(p => p.id).join(', '),
+                }) : '');
             if (!confirm(question)) return;
             removeInvoice(invoiceDbId, 'DELETE', `{{ url('invoices') }}/${invoiceDbId}`, __('Factura :number eliminada.', { number: inv.number }));
         }
 
         function removeInvoice(invoiceDbId, method, url, done) {
             apiRequest(url, method).then(res => {
+                // Payments deleted with the invoice
+                (res.deleted_payment_ids || []).forEach(id => {
+                    const i = payments.findIndex(p => p.db_id === id);
+                    if (i !== -1) payments.splice(i, 1);
+                });
                 const updated = res.student;
                 const idx = students.findIndex(s => s.db_id === updated.db_id);
                 if (idx !== -1) students[idx] = updated;
@@ -198,5 +208,6 @@
                 populatePaymentStudentsDropdown();
                 updateDashboardMetrics();
                 renderSheetTable();
+                if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
             }).catch(err => showToast(err.message, 'warning'));
         }

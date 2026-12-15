@@ -36,6 +36,13 @@
         <span class="font-bold text-slate-800">{{ __(\App\Models\StudentPayment::METHOD_LABELS[$payment->payment_method] ?? $payment->payment_method) }}</span>
     </div>
 
+    @if($payment->invoice)
+        <div class="flex justify-between items-center text-sm py-1.5 border-t border-slate-100">
+            <span class="text-slate-500">{{ __('Aplicado a la factura:') }}</span>
+            <span class="font-bold text-slate-800">{{ $payment->invoice->number }}</span>
+        </div>
+    @endif
+
     @if($payment->notes)
         <div class="bg-brand-light/50 text-slate-600 rounded-lg p-3 text-xs border border-brand/10 my-3">
             <strong>{{ __('Notas:') }}</strong> {{ $payment->notes }}

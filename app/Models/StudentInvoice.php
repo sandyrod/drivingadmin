@@ -44,6 +44,12 @@ class StudentInvoice extends Model
         return $this->hasMany(StudentCharge::class)->orderBy('id');
     }
 
+    /** Payments applied to this invoice. */
+    public function payments()
+    {
+        return $this->hasMany(StudentPayment::class);
+    }
+
     public function voidedBy()
     {
         return $this->belongsTo(User::class, 'voided_by');

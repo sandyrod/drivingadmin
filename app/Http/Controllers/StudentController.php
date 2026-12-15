@@ -107,20 +107,8 @@ class StudentController extends Controller
         $reviews = $dbReviews->map(fn ($r) => \App\Http\Controllers\ReviewController::toDashboardArray($r));
 
         // Load all payments (abonos)
-        $dbPayments = \App\Models\StudentPayment::with('student')->orderBy('payment_date', 'desc')->get();
-        $payments = $dbPayments->map(function ($p) {
-            return [
-                'id' => 'ABO-' . str_pad($p->id, 4, '0', STR_PAD_LEFT),
-                'db_id' => $p->id,
-                'student_id' => $p->student_id,
-                'student_name' => $p->student ? ($p->student->first_name . ' ' . $p->student->last_name) : __('Estudiante Eliminado'),
-                'amount' => (float) $p->amount,
-                'payment_method' => $p->payment_method,
-                'payment_date' => date('Y-m-d', strtotime($p->payment_date)),
-                'remaining_debt' => (float) $p->remaining_debt,
-                'notes' => $p->notes,
-            ];
-        });
+        $payments = StudentPayment::with(['student', 'invoice'])->orderBy('payment_date', 'desc')->get()
+            ->map->toDashboardArray();
 
         // Package catalog (active ones are offered for enrollment; all are shown in "Paquetes")
         $packages = Package::withCount('students')->orderByDesc('is_active')->orderBy('name')->get()
@@ -513,12 +501,20 @@ class StudentController extends Controller
             'payment_method' => 'required|string|max:50',
             'payment_date' => 'required|date',
             'notes' => 'nullable|string',
+            'student_invoice_id' => 'nullable|integer',
         ]);
 
         try {
             DB::beginTransaction();
 
             $student = Student::lockForUpdate()->findOrFail($validated['student_id']);
+
+            // Applied to an invoice: it must be one of the student's that still counts
+            $invoiceId = $validated['student_invoice_id'] ?? null;
+            if ($invoiceId && !$student->invoices()->whereKey($invoiceId)->whereNull('voided_at')->exists()) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => __('Esa factura no existe o está anulada.')], 422);
+            }
 
             if ($validated['amount'] > $student->debt_amount) {
                 DB::rollBack();
@@ -542,6 +538,7 @@ class StudentController extends Controller
             // Create payment record
             $payment = StudentPayment::create([
                 'student_id' => $student->id,
+                'student_invoice_id' => $invoiceId,
                 'amount' => $validated['amount'],
                 'payment_method' => $validated['payment_method'],
                 'payment_date' => $validated['payment_date'],
@@ -553,17 +550,7 @@ class StudentController extends Controller
 
             return response()->json([
                 'success' => true,
-                'payment' => [
-                    'id' => 'ABO-' . str_pad($payment->id, 4, '0', STR_PAD_LEFT),
-                    'db_id' => $payment->id,
-                    'student_id' => $payment->student_id,
-                    'student_name' => $student->first_name . ' ' . $student->last_name,
-                    'amount' => (float) $payment->amount,
-                    'payment_method' => $payment->payment_method,
-                    'payment_date' => date('Y-m-d', strtotime($payment->payment_date)),
-                    'remaining_debt' => (float) $payment->remaining_debt,
-                    'notes' => $payment->notes,
-                ],
+                'payment' => $payment->load(['student', 'invoice'])->toDashboardArray(),
                 'student' => [
                     'db_id' => $student->id,
                     'paid' => (float) $student->paid_amount,
@@ -757,6 +744,15 @@ class StudentController extends Controller
                 return response()->json(['success' => false, 'message' => __('La factura ya está anulada.')], 422);
             }
 
+            // Deleting: its payments go too (soft delete) and stop counting as paid
+            $deletedPayments = collect();
+            if ($delete) {
+                $deletedPayments = $invoice->payments()->get();
+                if ($deletedPayments->isNotEmpty()) {
+                    $student->paid_amount = max(0, round((float) $student->paid_amount - (float) $deletedPayments->sum('amount'), 2));
+                }
+            }
+
             if (!$invoice->isVoided()) {
                 $error = $this->invoiceInUse($student, $invoice);
                 if ($error) {
@@ -764,10 +760,16 @@ class StudentController extends Controller
                     return response()->json(['success' => false, 'message' => $error], 422);
                 }
                 $student->applyInvoice($invoice, -1);
-                $student->save();
+            } else {
+                $student->applyInvoice($invoice, 0);   // only recalculates the debt (paid may have changed)
             }
+            $student->save();
 
             if ($delete) {
+                foreach ($deletedPayments as $payment) {
+                    $payment->update(['deleted_by' => $request->user()?->id]);
+                    $payment->delete();
+                }
                 $invoice->update(['deleted_by' => $request->user()?->id]);
                 $invoice->delete();
             } else {
@@ -779,6 +781,7 @@ class StudentController extends Controller
             return response()->json([
                 'success' => true,
                 'student' => Student::withTrashed()->findOrFail($student->id)->toDashboardArray(),
+                'deleted_payment_ids' => $deletedPayments->pluck('id')->values(),
             ]);
 
         } catch (\Exception $e) {

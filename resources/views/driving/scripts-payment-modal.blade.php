@@ -5,7 +5,8 @@
             return pmStudentId ? students.find(s => s.db_id === pmStudentId) : null;
         }
 
-        function openPaymentModal(studentDbId) {
+        // invoiceDbId: invoice the payment is applied to by default (right after creating it in the Ledger)
+        function openPaymentModal(studentDbId, invoiceDbId = null) {
             const student = students.find(s => s.db_id === Number(studentDbId));
             if (!student) return;
             if (!(student.debt > 0)) return showToast(__('El estudiante no tiene saldo pendiente.'), 'info');
@@ -21,6 +22,13 @@
             date.value = todayLocal();
             date.max = todayLocal();
             renderPaymentAfter();
+
+            // Additional invoices that still count; none = payment to the general balance
+            const invoices = (student.invoices || []).filter(i => !i.voided);
+            document.getElementById('pm-invoice-box').classList.toggle('hidden', !invoices.length);
+            document.getElementById('pm-invoice').innerHTML = `<option value="">${esc(__('Saldo general (sin factura)'))}</option>`
+                + invoices.map(i => `<option value="${i.db_id}">${esc(i.number)} — ${money(i.amount)}</option>`).join('');
+            document.getElementById('pm-invoice').value = invoices.some(i => i.db_id === invoiceDbId) ? invoiceDbId : '';
 
             document.getElementById('payment-modal').classList.remove('hidden');
             document.body.classList.add('overflow-hidden');
@@ -81,6 +89,7 @@
                 payment_method: document.getElementById('pm-method').value,
                 payment_date: document.getElementById('pm-date').value,
                 notes: document.getElementById('pm-notes').value.trim() || null,
+                student_invoice_id: Number(document.getElementById('pm-invoice').value) || null,
             }).then(res => {
                 payments.unshift(res.payment);
                 const s = students.find(x => x.db_id === res.student.db_id);

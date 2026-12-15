@@ -952,5 +952,12 @@
     "Tipo de descuento": "Tipo de descuento",
     "¿Anular la factura :number por :amount?\n\nSeguirá apareciendo marcada como ANULADA, pero su monto, sus clases y servicios dejarán de contar en la cuenta del estudiante. Esto no se puede deshacer.": "¿Anular la factura :number por :amount?\n\nSeguirá apareciendo marcada como ANULADA, pero su monto, sus clases y servicios dejarán de contar en la cuenta del estudiante. Esto no se puede deshacer.",
     "¿Eliminar la factura :number por :amount?\n\nDejará de mostrarse en todas las pantallas y su monto, sus clases y servicios dejarán de contar en la cuenta del estudiante. Esto no se puede deshacer.": "¿Eliminar la factura :number por :amount?\n\nDejará de mostrarse en todas las pantallas y su monto, sus clases y servicios dejarán de contar en la cuenta del estudiante. Esto no se puede deshacer.",
-    "¿Eliminar la factura anulada :number?\n\nDejará de mostrarse en todas las pantallas. Esto no se puede deshacer.": "¿Eliminar la factura anulada :number?\n\nDejará de mostrarse en todas las pantallas. Esto no se puede deshacer."
+    "¿Eliminar la factura anulada :number?\n\nDejará de mostrarse en todas las pantallas. Esto no se puede deshacer.": "¿Eliminar la factura anulada :number?\n\nDejará de mostrarse en todas las pantallas. Esto no se puede deshacer.",
+    "Aplicado a la factura:": "Aplicado a la factura:",
+    "Aplicar a factura": "Aplicar a factura",
+    "Si eliminas esa factura, este pago también se elimina.": "Si eliminas esa factura, este pago también se elimina.",
+    "Saldo general (sin factura)": "Saldo general (sin factura)",
+    "También se eliminarán :n abono(s) aplicados a esta factura por :amount: :list": "También se eliminarán :n abono(s) aplicados a esta factura por :amount: :list",
+    "Aplicado a :number": "Aplicado a :number",
+    "Esa factura no existe o está anulada.": "Esa factura no existe o está anulada."
 }

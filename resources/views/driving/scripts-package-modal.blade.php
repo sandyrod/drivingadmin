@@ -212,7 +212,7 @@
 
                 // Enrolling: the student's invoice already lists every line
                 if (print) (res.invoice && !wasEnrolling) ? openAdditionalInvoice(res.invoice.db_id) : openInvoice(updated.db_id);
-                if (pay && updated.debt > 0) openPaymentModal(updated.db_id);
+                if (pay && updated.debt > 0) openPaymentModal(updated.db_id, res.invoice?.db_id || null);
             }).catch(err => showToast(err.message, 'warning'))
               .finally(() => { saveBtn.disabled = false; });
         }

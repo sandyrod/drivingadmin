@@ -272,6 +272,49 @@ class StudentInvoiceTest extends TestCase
         $this->assertNull($invoice->refresh()->voided_at);
     }
 
+    private function pay(Student $student, float $amount, ?int $invoiceId = null)
+    {
+        return $this->postJson('/payments', [
+            'student_id' => $student->id, 'amount' => $amount, 'payment_method' => 'Cash',
+            'payment_date' => $this->today, 'student_invoice_id' => $invoiceId,
+        ]);
+    }
+
+    public function test_deleting_an_invoice_deletes_its_payments(): void
+    {
+        $student = $this->makeStudent($this->pkg('Basic 5', 5, 300));
+        $invoice = $this->invoiceFor($student, $this->pkg('1 Lesson', 1, 60, true), 2);   // +120 → 420
+        $linked = $this->pay($student, 100, $invoice->id)->assertOk()
+            ->assertJsonPath('payment.invoice_number', $invoice->number)->json('payment.db_id');
+        $general = $this->pay($student, 50)->assertOk()->json('payment.db_id');
+        $this->assertEquals(150, (float) $student->refresh()->paid_amount);
+
+        $this->get("/payments/{$linked}/receipt")->assertOk()->assertSee($invoice->number);
+
+        $this->deleteJson("/invoices/{$invoice->id}")->assertOk()
+            ->assertJsonPath('deleted_payment_ids', [$linked])
+            ->assertJsonPath('student.cost', 300)
+            ->assertJsonPath('student.paid', 50)
+            ->assertJsonPath('student.debt', 250);
+
+        $this->assertSoftDeleted('student_payments', ['id' => $linked]);
+        $this->assertNotSoftDeleted('student_payments', ['id' => $general]);
+        $this->get("/payments/{$linked}/receipt")->assertNotFound();
+        $this->get("/students/{$student->id}/invoice")->assertOk()->assertDontSee('ABO-' . str_pad($linked, 4, '0', STR_PAD_LEFT));
+    }
+
+    public function test_voiding_keeps_the_payments_and_new_ones_cannot_use_it(): void
+    {
+        $student = $this->makeStudent($this->pkg('Basic 5', 5, 300));
+        $invoice = $this->invoiceFor($student, $this->pkg('1 Lesson', 1, 60, true));
+        $linked = $this->pay($student, 60, $invoice->id)->assertOk()->json('payment.db_id');
+
+        $this->putJson("/invoices/{$invoice->id}/void")->assertOk()->assertJsonPath('deleted_payment_ids', []);
+        $this->assertNotSoftDeleted('student_payments', ['id' => $linked]);
+
+        $this->pay($student, 10, $invoice->id)->assertStatus(422);
+    }
+
     public function test_inactive_packages_are_rejected(): void
     {
         $student = $this->makeStudent($this->pkg('Basic 5', 5, 300));

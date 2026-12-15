@@ -50,6 +50,12 @@
                 </div>
             </div>
 
+            <div id="pm-invoice-box" class="hidden">
+                <label for="pm-invoice" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">{{ __('Aplicar a factura') }}</label>
+                <select id="pm-invoice" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500"></select>
+                <p class="text-[11px] text-slate-500 mt-1">{{ __('Si eliminas esa factura, este pago también se elimina.') }}</p>
+            </div>
+
             <div>
                 <label for="pm-notes" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">{{ __('Notas') }}</label>
                 <input type="text" id="pm-notes" maxlength="1000" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
