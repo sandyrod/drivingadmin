@@ -1,7 +1,7 @@
 {{-- Ledger "+" → bill one or more packages/services in one invoice (the first one becomes the enrollment package if the student has none). Opened by openPackageModal() (scripts-package-modal). --}}
 <div id="package-modal" class="hidden fixed inset-0 z-[70] flex items-start sm:items-center justify-center bg-black/60 p-2 sm:p-4"
     onclick="if (event.target === this) closePackageModal()" role="dialog" aria-modal="true" aria-labelledby="pkm-title">
-    <form id="pkm-form" onsubmit="savePackageModal(event)" class="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+    <form id="pkm-form" onsubmit="savePackageModal(event)" class="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
         <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-800">
             <div class="min-w-0">
                 <h3 id="pkm-title" class="text-base font-bold text-slate-100 flex items-center gap-2">
@@ -18,12 +18,24 @@
             <div>
                 <div class="flex items-center justify-between mb-1">
                     <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">{{ __('Paquetes y servicios') }}</span>
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 w-16 text-center mr-9">{{ __('Cant.') }}</span>
+                    <span class="flex text-[10px] font-bold uppercase tracking-wider text-slate-500 mr-9">
+                        <span class="w-16 text-center">{{ __('Cant.') }}</span>
+                        <span class="w-[8.5rem] text-center ml-2">{{ __('Descuento') }}</span>
+                    </span>
                 </div>
                 <div id="pkm-lines" class="space-y-2"></div>
                 <button type="button" onclick="addPackageLine()" class="mt-2 text-xs font-bold text-amber-500 hover:text-amber-400">
                     <i class="fa-solid fa-plus"></i> {{ __('Agregar otro paquete o servicio') }}
                 </button>
+            </div>
+
+            <div class="flex items-center justify-end gap-2">
+                <label for="pkm-disc-value" class="text-[10px] font-bold uppercase tracking-wider text-slate-500">{{ __('Descuento sobre el total') }}</label>
+                <select id="pkm-disc-type" onchange="renderPackageSummary()" aria-label="{{ __('Tipo de descuento') }}"
+                    class="w-14 bg-slate-950 border border-slate-800 rounded-lg px-1 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500"><option value="percent">%</option><option value="amount">$</option></select>
+                <input type="number" id="pkm-disc-value" min="0" step="0.01" placeholder="0" oninput="renderPackageSummary()"
+                    class="w-20 bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-sm text-right text-slate-100 focus:outline-none focus:border-amber-500">
+                <span class="w-7"></span>
             </div>
 
             <div id="pkm-summary" class="rounded-xl border border-slate-800 bg-slate-950 px-4 py-3 text-xs space-y-1"></div>

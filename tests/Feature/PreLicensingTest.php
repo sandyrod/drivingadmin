@@ -156,6 +156,32 @@ class PreLicensingTest extends TestCase
         ])->assertStatus(422);
     }
 
+    public function test_road_test_services_are_listed_to_schedule(): void
+    {
+        $both = Package::create([
+            'name' => 'Road Test Pack', 'lessons' => 1, 'price' => 200, 'is_active' => true,
+            'includes_road_test_appointment' => true, 'includes_road_test_car' => true,
+        ]);
+        $student = $this->makeStudent($both);
+        $car = Package::create(['name' => 'Car only', 'lessons' => 0, 'price' => 150, 'is_active' => true, 'includes_road_test_car' => true]);
+        $res = $this->postJson("/students/{$student->id}/charges", [
+            'items' => [['package_id' => $car->id, 'quantity' => 1]],
+            'charge_date' => Carbon::now(config('app.school_timezone'))->toDateString(),
+        ])->assertOk();
+
+        $res->assertJsonPath('student.road_test_appointment.0.name', 'Road Test Pack')
+            ->assertJsonPath('student.road_test_car.0.count', 1)
+            ->assertJsonPath('student.road_test_car.1.name', 'Car only');
+
+        $this->putJson('/packages/' . $car->id, [
+            'name' => 'Car only', 'lessons' => 0, 'price' => 150, 'is_active' => true,
+            'includes_road_test_appointment' => true, 'includes_road_test_car' => false,
+            'show_on_landing' => true, 'is_featured' => false, 'is_individual_service' => true, 'is_on_sale' => false,
+        ])->assertOk()
+            ->assertJsonPath('package.includes_road_test_appointment', true)
+            ->assertJsonPath('package.includes_road_test_car', false);
+    }
+
     public function test_package_form_saves_the_option(): void
     {
         $this->postJson('/packages', [

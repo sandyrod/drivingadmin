@@ -8,7 +8,7 @@
     $balance = max(0, (float) $student->plan_cost - $paid);
     $minutes = \App\Models\Lesson::SLOT_MINUTES;
     // Quantity and unit price columns only when some line has more than one unit
-    $showQty = collect($items)->contains(fn ($i) => ($i['quantity'] ?? 1) > 1);
+    $showQty = collect($items)->contains(fn ($i) => ($i['quantity'] ?? 1) > 1 || !empty($i['discount']));
 @endphp
 
 @section('title', 'Invoice ' . $number)
@@ -22,6 +22,12 @@
 @endsection
 
 @section('content')
+    @if($invoice?->isVoided())
+        <div class="mb-6 rounded-xl border-2 border-red-500 bg-red-50 px-5 py-3 text-center">
+            <p class="text-2xl font-black tracking-widest text-red-600">VOID · {{ __('ANULADA') }}</p>
+            <p class="text-xs text-red-700 mt-0.5">{{ __('Anulada el :date. No forma parte del saldo del alumno.', ['date' => $invoice->voided_at->format('Y-m-d')]) }}{{ $invoice->voidedBy ? ' · ' . $invoice->voidedBy->name : '' }}</p>
+        </div>
+    @endif
     <!-- Bill to -->
     <div class="grid sm:grid-cols-2 gap-4 mb-7">
         <div class="bg-brand-light/50 rounded-xl p-5 border border-brand/10">
@@ -69,6 +75,9 @@
                                     · {{ $item['date'] }}@if(!empty($item['number'])) · {{ $item['number'] }}@endif
                                 @endif
                             </p>
+                        @endif
+                        @if(!empty($item['discount']))
+                            <p class="text-xs font-semibold text-emerald-700">Discount {{ $item['discount'] }}: -${{ number_format($item['discount_amount'], 2) }}</p>
                         @endif
                     </td>
                     @if($showQty)
@@ -131,7 +140,11 @@
     @else
     <!-- Additional invoice: its total and the account balance -->
     <div class="ml-auto w-full sm:w-72 space-y-1.5 text-sm">
-        <div class="flex justify-between"><span class="text-slate-500">Total:</span><span class="font-bold">${{ number_format($total, 2) }}</span></div>
+        @if((float) $invoice->discount_amount > 0)
+            <div class="flex justify-between"><span class="text-slate-500">Subtotal:</span><span class="font-bold">${{ number_format($total, 2) }}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Discount{{ $invoice->discount_type ? ' ' . \App\Support\InvoicePricing::label($invoice->discount_type, $invoice->discount_value) : '' }}:</span><span class="font-bold text-emerald-700">-${{ number_format($invoice->discount_amount, 2) }}</span></div>
+        @endif
+        <div class="flex justify-between"><span class="text-slate-500">Total:</span><span class="font-bold {{ $invoice->isVoided() ? 'line-through text-slate-400' : '' }}">${{ number_format($invoice->total(), 2) }}</span></div>
         <div class="flex justify-between items-center border-t-2 border-brand pt-2 mt-2">
             <span class="font-black text-brand uppercase tracking-wider">{{ __('Saldo de la cuenta:') }}</span>
             <span class="text-xl font-black {{ $balance > 0 ? 'text-red-600' : 'text-green-600' }}">${{ number_format($balance, 2) }} USD</span>

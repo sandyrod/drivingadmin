@@ -122,7 +122,11 @@ class StudentInvoiceTest extends TestCase
     public function test_existing_charges_become_invoices_with_the_same_number(): void
     {
         $student = $this->makeStudent($this->pkg('Basic 5', 5, 300));
-        \Illuminate\Support\Facades\Artisan::call('migrate:rollback', ['--path' => 'database/migrations/2026_12_07_000000_create_student_invoices_table.php']);
+        // This migration and the later ones that change its tables
+        \Illuminate\Support\Facades\Artisan::call('migrate:rollback', ['--path' => [
+            'database/migrations/2026_12_07_000000_create_student_invoices_table.php',
+            'database/migrations/2026_12_15_000000_add_discounts_void_and_road_test_services.php',
+        ]]);
         $this->assertFalse(\Illuminate\Support\Facades\Schema::hasTable('student_invoices'));
 
         foreach ([7, 12] as $id) {
@@ -144,6 +148,128 @@ class StudentInvoiceTest extends TestCase
         // New invoices continue after the old ids
         $new = $student->addInvoice([['package' => $this->pkg('Extra', 1, 60), 'quantity' => 1]], $this->today);
         $this->assertGreaterThan(12, $new->id);
+    }
+
+    public function test_line_and_invoice_discounts(): void
+    {
+        $student = $this->makeStudent($this->pkg('Basic 5', 5, 300));
+        $lesson = $this->pkg('1 Lesson', 1, 60, true);
+        $car = $this->pkg('Car for Road Test', 0, 150, true);
+
+        // 3 × 60 = 180 - 10% = 162; car 150 - $20 = 130; subtotal 292 - 10% = 262.80
+        $res = $this->postJson("/students/{$student->id}/charges", [
+            'items' => [
+                ['package_id' => $lesson->id, 'quantity' => 3, 'discount_type' => 'percent', 'discount_value' => 10],
+                ['package_id' => $car->id, 'quantity' => 1, 'discount_type' => 'amount', 'discount_value' => 20],
+            ],
+            'discount_type' => 'percent', 'discount_value' => 10,
+            'charge_date' => $this->today,
+        ])->assertOk();
+
+        $this->assertEquals(262.80, $res->json('invoice.amount'));
+        $invoice = StudentInvoice::with('charges')->sole();
+        $this->assertEquals(29.20, (float) $invoice->discount_amount);
+        $this->assertEquals(262.80, round((float) $invoice->charges->sum('amount'), 2));
+        $this->assertEquals(562.80, (float) $student->refresh()->plan_cost);
+
+        $this->get("/invoices/{$invoice->id}")->assertOk()
+            ->assertSee('Discount 10%: -$18.00', false)
+            ->assertSee('Discount $20.00: -$20.00', false)
+            ->assertSee('Subtotal:')->assertSee('$292.00', false)
+            ->assertSee('-$29.20', false)
+            ->assertSee('$262.80', false);
+    }
+
+    public function test_discounts_cannot_go_over_the_amount_or_100_percent(): void
+    {
+        $student = $this->makeStudent($this->pkg('Basic 5', 5, 300));
+        $lesson = $this->pkg('1 Lesson', 1, 60, true);
+
+        $this->postJson("/students/{$student->id}/charges", [
+            'items' => [['package_id' => $lesson->id, 'discount_type' => 'percent', 'discount_value' => 150]],
+            'charge_date' => $this->today,
+        ])->assertStatus(422)->assertJsonValidationErrors('items.0.discount_value');
+
+        // A fixed amount bigger than the line just makes it free
+        $this->postJson("/students/{$student->id}/charges", [
+            'items' => [['package_id' => $lesson->id, 'discount_type' => 'amount', 'discount_value' => 500]],
+            'charge_date' => $this->today,
+        ])->assertOk()->assertJsonPath('invoice.amount', 0);
+    }
+
+    public function test_discounted_enrollment_package(): void
+    {
+        $student = $this->makeStudent();
+        $basic = $this->pkg('Basic 5', 5, 300);
+
+        $this->postJson("/students/{$student->id}/charges", [
+            'items' => [['package_id' => $basic->id, 'discount_type' => 'amount', 'discount_value' => 50]],
+            'charge_date' => $this->today,
+        ])->assertOk();
+
+        $this->assertEquals(250, (float) $student->refresh()->plan_cost);
+    }
+
+    private function invoiceFor(Student $student, Package $package, int $quantity = 1): StudentInvoice
+    {
+        $id = $this->postJson("/students/{$student->id}/charges", [
+            'items' => [['package_id' => $package->id, 'quantity' => $quantity]],
+            'charge_date' => $this->today,
+        ])->assertOk()->json('invoice.db_id');
+
+        return StudentInvoice::findOrFail($id);
+    }
+
+    public function test_voided_invoice_is_shown_but_does_not_count(): void
+    {
+        $student = $this->makeStudent($this->pkg('Basic 5', 5, 300));
+        $invoice = $this->invoiceFor($student, $this->pkg('1 Lesson', 1, 60, true), 2);
+        $this->assertEquals(420, (float) $student->refresh()->plan_cost);
+
+        $res = $this->putJson("/invoices/{$invoice->id}/void")->assertOk()
+            ->assertJsonPath('student.cost', 300)
+            ->assertJsonPath('student.package_lessons', 5)
+            ->assertJsonPath('student.invoices.0.voided', true)
+            ->assertJsonCount(0, 'student.charges');
+
+        $this->get("/invoices/{$invoice->id}")->assertOk()->assertSee('VOID');
+        $this->get("/students/{$student->id}/invoice")->assertOk()->assertDontSee('1 Lesson');
+
+        // Voiding twice is refused; deleting it afterwards doesn't touch the balance again
+        $this->putJson("/invoices/{$invoice->id}/void")->assertStatus(422);
+        $this->deleteJson("/invoices/{$invoice->id}")->assertOk()->assertJsonPath('student.cost', 300);
+    }
+
+    public function test_deleted_invoice_disappears_and_does_not_count(): void
+    {
+        $student = $this->makeStudent($this->pkg('Basic 5', 5, 300));
+        $invoice = $this->invoiceFor($student, $this->pkg('1 Lesson', 1, 60, true));
+
+        $this->deleteJson("/invoices/{$invoice->id}")->assertOk()
+            ->assertJsonPath('student.cost', 300)
+            ->assertJsonCount(0, 'student.invoices');
+
+        $this->assertSoftDeleted('student_invoices', ['id' => $invoice->id]);
+        $this->get("/invoices/{$invoice->id}")->assertNotFound();
+    }
+
+    public function test_invoice_with_lessons_in_use_cannot_be_voided(): void
+    {
+        $student = $this->makeStudent($this->pkg('Theory', 0, 50));
+        $invoice = $this->invoiceFor($student, $this->pkg('1 Lesson', 1, 60, true));
+        $instructor = \App\Models\Instructor::create([
+            'first_name' => 'Ivan', 'last_name' => 'T', 'birth_date' => '1980-01-01', 'gender' => 'M',
+            'address' => 'x', 'city' => 'NY', 'state' => 'NY', 'zip_code' => '10001', 'phone' => '555', 'email' => 'i@test.com',
+        ]);
+        \Illuminate\Support\Facades\Notification::fake();
+        $this->postJson('/lessons', [
+            'student_id' => $student->id, 'instructor_id' => $instructor->id,
+            'date' => now(config('app.school_timezone'))->addDay()->toDateString(), 'time' => '10:00', 'duration_minutes' => 45,
+        ])->assertOk();
+
+        $this->putJson("/invoices/{$invoice->id}/void")->assertStatus(422);
+        $this->deleteJson("/invoices/{$invoice->id}")->assertStatus(422);
+        $this->assertNull($invoice->refresh()->voided_at);
     }
 
     public function test_inactive_packages_are_rejected(): void

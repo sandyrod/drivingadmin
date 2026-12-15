@@ -342,6 +342,16 @@
                         <span>{{ __('Incluye el curso Pre-Licensing') }}
                             <span class="block text-xs text-slate-500">{{ __('Cada unidad comprada da una clase Pre-Licensing de 5 horas para agendar.') }}</span></span>
                     </label>
+                    <label class="flex items-start gap-2 text-sm text-slate-300 select-none cursor-pointer">
+                        <input type="checkbox" id="pkg-rt-appointment" class="w-4 h-4 mt-0.5 accent-violet-500">
+                        <span>{{ __('Incluye Road Test Appointment') }}
+                            <span class="block text-xs text-slate-500">{{ __('Cada unidad comprada deja un Road Test para agendar.') }}</span></span>
+                    </label>
+                    <label class="flex items-start gap-2 text-sm text-slate-300 select-none cursor-pointer">
+                        <input type="checkbox" id="pkg-rt-car" class="w-4 h-4 mt-0.5 accent-violet-500">
+                        <span>{{ __('Incluye Car for the Road Test') }}
+                            <span class="block text-xs text-slate-500">{{ __('El auto de la escuela para el examen. Si también incluye el Appointment, ambos se agendan en el mismo Road Test.') }}</span></span>
+                    </label>
 
                     <label class="flex items-center gap-2 text-sm text-slate-300 select-none cursor-pointer">
                         <input type="checkbox" id="pkg-active" checked class="w-4 h-4 accent-amber-500">

@@ -24,6 +24,8 @@
             if (type === 'pre_licensing') {
                 if (studentPreLicensingLeft(student) <= 0) return showToast(__('El estudiante ya agendó todas sus clases Pre-Licensing.'), 'warning');
                 minutes = PRE_LICENSING_MINUTES;
+            } else if (type === 'road_test') {
+                minutes = ROAD_TEST_DURATIONS.includes(60) ? 60 : ROAD_TEST_DURATIONS[0];
             } else {
                 const remaining = studentRemainingMinutes(student);
                 minutes = LESSON_DURATIONS.find(v => v === LESSON_MINUTES && v <= remaining)
@@ -243,9 +245,11 @@
             if (isNew) {
                 const student = students.find(s => s.db_id === l.student_id);
                 document.getElementById('lem-title').innerHTML = `
-                    <i class="fa-solid ${pre ? 'fa-chalkboard-user text-teal-400' : 'fa-calendar-plus text-emerald-500'}"></i>
-                    <span class="truncate">${pre ? __('Agendar clase Pre-Licensing') : __('Agendar Clase de Manejo')} · ${esc(l.student_name)}</span>`;
-                document.getElementById('lem-subtitle').textContent = pre
+                    <i class="fa-solid ${pre ? 'fa-chalkboard-user text-teal-400' : roadTest ? 'fa-flag-checkered text-violet-400' : 'fa-calendar-plus text-emerald-500'}"></i>
+                    <span class="truncate">${pre ? __('Agendar clase Pre-Licensing') : roadTest ? __('Agendar Road Test') : __('Agendar Clase de Manejo')} · ${esc(l.student_name)}</span>`;
+                document.getElementById('lem-subtitle').textContent = roadTest
+                    ? __('Examen de carretera: elige el horario e indica el sitio del examen.')
+                    : pre
                     ? __('Clase de :duration. Por agendar: :left. Varios estudiantes pueden compartir la misma sesión.', {
                         duration: formatMinutes(PRE_LICENSING_MINUTES), left: student ? studentPreLicensingLeft(student) : 0,
                     })
@@ -343,7 +347,7 @@
                     <p class="ml-auto text-xs ${lem.pick ? 'text-emerald-400 font-bold' : 'text-slate-500'}">${lemPickText(l)}</p>
                     <button type="button" onclick="closeLessonEditor()" class="${btn} bg-slate-800 text-slate-200 hover:bg-slate-700">${__('Cerrar')}</button>
                     <button type="button" id="lem-save" onclick="saveLessonEditor()" ${lem.pick ? '' : 'disabled'} class="${btn} bg-emerald-500 text-slate-950 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed">
-                        <i class="fa-solid fa-calendar-check"></i> ${pre ? __('Agendar Pre-Licensing') : __('Agendar clase')}</button>`;
+                        <i class="fa-solid fa-calendar-check"></i> ${pre ? __('Agendar Pre-Licensing') : roadTest ? __('Agendar Road Test') : __('Agendar clase')}</button>`;
                 return;
             }
 
@@ -558,10 +562,13 @@
             if (!lem.pick) return showToast(__('Haz clic en un espacio libre para elegir día, hora e instructor.'), 'warning');
             const problem = lemProblem(lem.pick.insId, lem.pick.date, lem.pick.start);
             if (problem) return showToast(problem, 'warning');
+            const location = isRoadTest(l) ? document.getElementById('lem-location').value.trim() : null;
+            if (isRoadTest(l) && !location) return showToast(__('Indica el sitio del examen.'), 'warning');
 
             const saveBtn = document.getElementById('lem-save');
             saveBtn.disabled = true;
             apiRequest('{{ url('lessons') }}', 'POST', {
+                location,
                 student_id: l.student_id,
                 type: l.type,
                 instructor_id: lem.pick.insId,
@@ -574,7 +581,9 @@
                 lessons.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 
                 const vars = { student: res.lesson.student_name, instructor: res.lesson.instructor_name, date: res.lesson.date, time: res.lesson.time };
-                showToast(isPreLicensing(res.lesson)
+                showToast(isRoadTest(res.lesson)
+                    ? __('Road Test agendado(a): :student con :instructor, :date :time.', vars)
+                    : isPreLicensing(res.lesson)
                     ? __('Pre-Licensing agendado: :student con :instructor, :date :time.', vars)
                     : __('Clase agendado(a): :student con :instructor, :date :time.', vars), 'success');
                 showLessonNotifications(res.notifications);

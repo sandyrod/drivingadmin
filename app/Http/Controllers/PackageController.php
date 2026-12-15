@@ -79,6 +79,8 @@ class PackageController extends Controller
             'description' => 'nullable|string|max:255',
             'lessons' => 'required|integer|min:0|max:200',
             'includes_prelicensing' => 'nullable|boolean',
+            'includes_road_test_appointment' => 'nullable|boolean',
+            'includes_road_test_car' => 'nullable|boolean',
             'price' => 'required|numeric|min:0|max:99999.99',
             'is_active' => 'required|boolean',
             'show_on_landing' => 'required|boolean',
@@ -109,7 +111,9 @@ class PackageController extends Controller
         }
 
         $validated['name'] = trim($validated['name']);
-        $validated['includes_prelicensing'] = (bool) ($validated['includes_prelicensing'] ?? false);
+        foreach (['includes_prelicensing', 'includes_road_test_appointment', 'includes_road_test_car'] as $flag) {
+            $validated[$flag] = (bool) ($validated[$flag] ?? false);
+        }
         $validated['sort_order'] = (int) ($validated['sort_order'] ?? 0);
         $validated['badge_text'] = trim((string) ($validated['badge_text'] ?? '')) ?: null;
         $validated['service_group'] = $validated['is_individual_service']

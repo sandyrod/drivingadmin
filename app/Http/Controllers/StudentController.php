@@ -6,6 +6,8 @@ use App\Models\Lesson;
 use App\Models\Package;
 use App\Models\Student;
 use App\Models\StudentCharge;
+use App\Models\StudentInvoice;
+use App\Support\InvoicePricing;
 use App\Models\StudentLicense;
 use App\Models\StudentPayment;
 use App\Support\ImageUploads;
@@ -31,6 +33,7 @@ class StudentController extends Controller
             'notes.user',
             'charges.invoice',
             'charges.package',
+            'invoices.charges',
         ])->withSum(['lessons as used_minutes' => fn ($q) => $q->usingPackage()], 'duration_minutes')
             ->orderByDesc('id')   // newest students first
             ->get();
@@ -647,9 +650,14 @@ class StudentController extends Controller
             'items' => 'required|array|min:1|max:30',
             'items.*.package_id' => 'required|integer|exists:packages,id',
             'items.*.quantity' => 'nullable|integer|min:1|max:99',
+            'items.*.discount_type' => ['nullable', Rule::in(InvoicePricing::TYPES)],
+            'items.*.discount_value' => 'nullable|numeric|min:0|max:99999.99',
+            'discount_type' => ['nullable', Rule::in(InvoicePricing::TYPES)],
+            'discount_value' => 'nullable|numeric|min:0|max:99999.99',
             'charge_date' => 'required|date|before_or_equal:' . $today,
             'notes' => 'nullable|string|max:1000',
         ]);
+        $this->checkPercent($validated['discount_type'] ?? null, $validated['discount_value'] ?? null, 'discount_value');
 
         $packages = Package::where('is_active', true)
             ->whereIn('id', collect($validated['items'])->pluck('package_id'))
@@ -661,8 +669,17 @@ class StudentController extends Controller
             if (!$package) {
                 throw ValidationException::withMessages(["items.$i.package_id" => __('Ese paquete no está activo.')]);
             }
-            $lines[] = ['package' => $package, 'quantity' => (int) ($item['quantity'] ?? 1)];
+            $this->checkPercent($item['discount_type'] ?? null, $item['discount_value'] ?? null, "items.$i.discount_value");
+            $lines[] = [
+                'package' => $package,
+                'quantity' => (int) ($item['quantity'] ?? 1),
+                'unit_price' => $package->currentPrice(),
+                'discount_type' => $item['discount_type'] ?? null,
+                'discount_value' => $item['discount_value'] ?? null,
+            ];
         }
+        $discount = ['type' => $validated['discount_type'] ?? null, 'value' => $validated['discount_value'] ?? null];
+        $lines = InvoicePricing::price($lines, $discount['type'], $discount['value'])['lines'];
 
         try {
             DB::beginTransaction();
@@ -670,13 +687,25 @@ class StudentController extends Controller
             $student = Student::lockForUpdate()->findOrFail($id);
 
             if (!$student->package_id) {
-                $student->purchasePackage($lines[0]['package']);
-                $lines[0]['quantity']--;
+                // One unit of the first line becomes the enrollment package, at its price after discounts
+                $first = &$lines[0];
+                $q = $first['quantity'];
+                $unitNet = round($first['amount'] / $q, 2);
+                $student->purchasePackage($first['package'], $unitNet);
+                if ($q > 1) {
+                    $first['discount_amount'] = round($first['discount_amount'] * ($q - 1) / $q, 2);
+                    $first['amount'] = round($first['amount'] - $unitNet, 2);
+                    $first['quantity'] = $q - 1;
+                    $first['invoice_discount_share'] = max(0, round($first['unit_price'] * ($q - 1) - $first['discount_amount'] - $first['amount'], 2));
+                } else {
+                    $first['quantity'] = 0;
+                }
+                unset($first);
                 $lines = array_values(array_filter($lines, fn ($l) => $l['quantity'] > 0));
             }
 
             $invoice = $lines
-                ? $student->addInvoice($lines, $validated['charge_date'], $validated['notes'] ?? null)
+                ? $student->addInvoice($lines, $validated['charge_date'], $validated['notes'] ?? null, $discount)
                 : null;
             $student->save();
 
@@ -694,6 +723,97 @@ class StudentController extends Controller
                 'success' => false,
                 'message' => $this->errorMessage($e)
             ], 500);
+        }
+    }
+
+    /**
+     * Void an additional invoice: it stays visible (marked VOID) but no longer counts in the balance,
+     * nor do its lessons and services.
+     */
+    public function voidInvoice(Request $request, $id)
+    {
+        return $this->removeInvoice($request, $id, false);
+    }
+
+    /**
+     * Delete an additional invoice (soft delete): it is not shown anywhere and doesn't count in the balance.
+     * A voided invoice can be deleted too; its amount was already taken out of the balance.
+     */
+    public function destroyInvoice(Request $request, $id)
+    {
+        return $this->removeInvoice($request, $id, true);
+    }
+
+    private function removeInvoice(Request $request, $id, bool $delete)
+    {
+        try {
+            DB::beginTransaction();
+
+            $invoice = StudentInvoice::with('charges.package')->lockForUpdate()->findOrFail($id);
+            $student = Student::withTrashed()->lockForUpdate()->findOrFail($invoice->student_id);
+
+            if (!$delete && $invoice->isVoided()) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => __('La factura ya está anulada.')], 422);
+            }
+
+            if (!$invoice->isVoided()) {
+                $error = $this->invoiceInUse($student, $invoice);
+                if ($error) {
+                    DB::rollBack();
+                    return response()->json(['success' => false, 'message' => $error], 422);
+                }
+                $student->applyInvoice($invoice, -1);
+                $student->save();
+            }
+
+            if ($delete) {
+                $invoice->update(['deleted_by' => $request->user()?->id]);
+                $invoice->delete();
+            } else {
+                $invoice->update(['voided_at' => now(), 'voided_by' => $request->user()?->id]);
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'student' => Student::withTrashed()->findOrFail($student->id)->toDashboardArray(),
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => $this->errorMessage($e)], 500);
+        }
+    }
+
+    /**
+     * Without the invoice the student can't be left with more lessons (or Pre-Licensing classes)
+     * booked than bought: those must be cancelled first. Returns the error or null.
+     */
+    private function invoiceInUse(Student $student, StudentInvoice $invoice): ?string
+    {
+        $lessonsLeft = (int) $student->package_lessons - $invoice->lessonsTotal();
+        if ($invoice->lessonsTotal() > 0 && $student->usedLessonMinutes() > $lessonsLeft * Lesson::SLOT_MINUTES) {
+            return __('No se puede: el estudiante ya usó o agendó clases de esta factura. Cancela esas clases primero.');
+        }
+
+        $pre = (int) $invoice->charges->filter(fn ($c) => $c->package?->includes_prelicensing)->sum(fn ($c) => max(1, (int) $c->quantity));
+        if ($pre > 0) {
+            $booked = $student->lessons()->active()->where('type', Lesson::TYPE_PRE_LICENSING)->count();
+            if ($booked > $student->preLicensingBought() - $pre) {
+                return __('No se puede: el estudiante ya agendó la clase Pre-Licensing de esta factura. Cancélala primero.');
+            }
+        }
+
+        return null;
+    }
+
+    /** A percentage discount can't be over 100. */
+    private function checkPercent(?string $type, $value, string $field): void
+    {
+        if ($type === InvoicePricing::PERCENT && (float) $value > 100) {
+            throw ValidationException::withMessages([$field => __('El descuento no puede ser mayor a 100%.')]);
         }
     }
 
@@ -747,30 +867,38 @@ class StudentController extends Controller
      */
     public function printAdditionalInvoice($id)
     {
-        $invoice = \App\Models\StudentInvoice::with('charges')->findOrFail($id);
+        $invoice = StudentInvoice::with(['charges', 'voidedBy'])->findOrFail($id);   // deleted ones: 404
         $student = Student::withTrashed()->findOrFail($invoice->student_id);
 
         return view('invoice', [
             'student' => $student,
             'payments' => collect(),
             'initialPayment' => 0,
-            'items' => $invoice->charges->map(fn ($c) => $this->invoiceItem($c))->all(),
+            // Lines before the invoice discount; the discount is shown in the totals
+            'items' => $invoice->charges->map(fn ($c) => $this->invoiceItem($c, true))->all(),
             'number' => $invoice->number,
             'invoice' => $invoice,
         ]);
     }
 
-    private function invoiceItem(StudentCharge $c): array
+    /**
+     * One printed line. $beforeInvoiceDiscount: amount without the line's share of the invoice
+     * discount (additional invoice, where that discount is shown in the totals); otherwise the net amount.
+     */
+    private function invoiceItem(StudentCharge $c, bool $beforeInvoiceDiscount = false): array
     {
         $quantity = max(1, (int) $c->quantity);
+        $discount = (float) $c->discount_amount;
 
         return [
+            'discount' => $discount > 0 ? InvoicePricing::label($c->discount_type, $c->discount_value) : null,
+            'discount_amount' => $discount,
             'date' => $c->charge_date?->format('Y-m-d'),
             'description' => $c->description,
             'quantity' => $quantity,
             'unit_price' => (float) ($c->unit_price ?? round((float) $c->amount / $quantity, 2)),
             'lessons' => (int) $c->lessons,
-            'amount' => (float) $c->amount,
+            'amount' => round((float) $c->amount + ($beforeInvoiceDiscount ? (float) $c->invoice_discount_share : 0), 2),
             'has_package' => (bool) $c->package_id,
         ];
     }

@@ -330,14 +330,25 @@
             });
             const pending = has ? studentPendingLessons(student).map((p, i) => ({ ...p, no: nextNo + i })) : [];
             const pendingPre = has ? studentPendingPreLicensing(student) : [];
+            const pendingRoad = has ? studentPendingRoadTests(student) : [];
             // Table: oldest first; cancelled lessons hidden unless the user asks to see them
             const cancelledCount = ownLessons.filter(l => l.status === 'cancelled').length;
             const shownLessons = ownLessons.filter(l => sfShowCancelledLessons || l.status !== 'cancelled').slice().sort(byStart);
-            document.getElementById('sf-lessons-count').textContent = count(ownLessons.length - cancelledCount + pending.length + pendingPre.length);
-            const pendingHtml = pending.length || pendingPre.length ? `
+            document.getElementById('sf-lessons-count').textContent = count(ownLessons.length - cancelledCount + pending.length + pendingPre.length + pendingRoad.length);
+            const pendingHtml = pending.length || pendingPre.length || pendingRoad.length ? `
                 <div class="mb-5">
-                    <h4 class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">${__('Por agendar (:n)', { n: pending.length + pendingPre.length })}</h4>
+                    <h4 class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">${__('Por agendar (:n)', { n: pending.length + pendingPre.length + pendingRoad.length })}</h4>
                     <div class="grid sm:grid-cols-2 gap-2">
+                        ${pendingRoad.map(r => `
+                            <button type="button" onclick="openLessonBooker(${student.db_id}, 'road_test')"
+                                class="flex items-center gap-3 text-left rounded-xl border border-dashed border-violet-500/50 bg-violet-500/5 hover:bg-violet-500/15 px-3 py-2 transition">
+                                <i class="fa-solid fa-flag-checkered text-violet-400"></i>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block text-sm font-semibold text-slate-100">Road Test</span>
+                                    <span class="block text-[11px] text-slate-500 truncate">${[r.appointment ? 'Road Test Appointment' : '', r.car ? 'Car for the Road Test' : ''].filter(Boolean).join(' + ')}</span>
+                                </span>
+                                <span class="text-xs font-bold text-violet-400 whitespace-nowrap">${__('Agendar')}</span>
+                            </button>`).join('')}
                         ${pendingPre.map(p => `
                             <button type="button" onclick="openLessonBooker(${student.db_id}, 'pre_licensing')"
                                 class="flex items-center gap-3 text-left rounded-xl border border-dashed border-teal-500/50 bg-teal-500/5 hover:bg-teal-500/15 px-3 py-2 transition">
@@ -369,18 +380,18 @@
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm text-left">
                         <thead class="text-[10px] text-slate-500 uppercase tracking-wider border-b border-slate-800">
-                            <tr><th class="py-2 pr-3">${__('Fecha')}</th><th class="py-2 pr-3">${__('Hora')}</th><th class="py-2 pr-3">${__('Tipo')}</th><th class="py-2 pr-3">${__('Instructor')}</th><th class="py-2 pr-3">${__('Vehículo')}</th><th class="py-2 pr-3">${__('Estado')}</th><th class="py-2">${__('Notas / Lugar')}</th></tr>
+                            <tr><th class="py-2 pr-3">${__('Tipo')}</th><th class="py-2 pr-3">${__('Fecha')}</th><th class="py-2 pr-3">${__('Hora')}</th><th class="py-2 pr-3">${__('Instructor')}</th><th class="py-2 pr-3">${__('Vehículo')}</th><th class="py-2 pr-3">${__('Estado')}</th><th class="py-2">${__('Notas / Lugar')}</th></tr>
                         </thead>
                         <tbody class="divide-y divide-slate-800/60">
                             ${shownLessons.map(l => `
                                 <tr onclick="openLessonEditor(${l.db_id})" title="${escapeAttr(l.status === 'scheduled' ? __('Clic para editar o reprogramar') : __('Clic para ver la clase'))}"
                                     class="cursor-pointer transition ${isRoadTest(l) ? 'bg-violet-500/10 hover:bg-violet-500/20' : isPreLicensing(l) ? 'bg-teal-500/10 hover:bg-teal-500/20' : 'hover:bg-slate-800/50'}">
-                                    <td class="py-2 pr-3 font-mono text-slate-200 whitespace-nowrap">${esc(l.date)}</td>
-                                    <td class="py-2 pr-3 font-mono text-slate-400 whitespace-nowrap">${esc(l.time)}–${esc(l.end_time)}</td>
                                     <td class="py-2 pr-3 whitespace-nowrap">${isRoadTest(l)
                                         ? '<span class="bg-violet-600 text-white text-[10px] font-black px-2 py-0.5 rounded">ROAD TEST</span>'
                                         : isPreLicensing(l) ? `<span class="bg-teal-600 text-white text-[10px] font-black px-2 py-0.5 rounded mr-1.5">PRE-LICENSING</span><span class="text-xs text-slate-400">${formatMinutes(l.duration_minutes)}</span>`
                                         : `${lessonNo[l.db_id] ? `<span class="bg-sky-600/20 text-sky-300 text-[10px] font-black px-2 py-0.5 rounded mr-1.5">${__('Clase')} ${lessonNo[l.db_id]}</span>` : ''}<span class="text-xs text-slate-400">${esc(lessonsText(l.duration_minutes))}</span>`}</td>
+                                    <td class="py-2 pr-3 font-mono text-slate-200 whitespace-nowrap">${esc(l.date)}</td>
+                                    <td class="py-2 pr-3 font-mono text-slate-400 whitespace-nowrap">${esc(l.time)}–${esc(l.end_time)}</td>
                                     <td class="py-2 pr-3 text-slate-300">${esc(l.instructor_name)}</td>
                                     <td class="py-2 pr-3 text-xs text-slate-500">${esc(l.vehicle || '—')}</td>
                                     <td class="py-2 pr-3">${statusBadge(l)}</td>
@@ -675,6 +686,17 @@
                 for (let k = p.count - (perPack[i] || 0) + 1; k <= p.count; k++) out.push({ package: p.name, index: k, of: p.count });
             });
             return out;
+        }
+
+        // Road Tests to schedule from the services bought: each Road Test booked (not cancelled) uses one
+        // Appointment and one Car, so a student who bought both schedules a single Road Test for them.
+        // [{ appointment: bool, car: bool }]
+        function studentPendingRoadTests(s) {
+            const bought = key => (s[key] || []).reduce((sum, p) => sum + p.count, 0);
+            const booked = lessons.filter(l => l.student_id === s.db_id && isRoadTest(l) && l.status !== 'cancelled').length;
+            const appt = Math.max(0, bought('road_test_appointment') - booked);
+            const car = Math.max(0, bought('road_test_car') - booked);
+            return [...Array(Math.max(appt, car))].map((_, k) => ({ appointment: k < appt, car: k < car }));
         }
 
         // Type label / badge

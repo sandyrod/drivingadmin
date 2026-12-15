@@ -22,19 +22,16 @@
             }
 
             // Additional packages and payments, by date (a charge goes before a payment of the same day)
-            // One row per additional invoice, with all its lines
-            const invoices = [];
-            charges.forEach(c => {
-                let inv = invoices.find(i => i.invoice_id === c.invoice_id);
-                if (!inv) invoices.push(inv = { invoice_id: c.invoice_id, number: c.number, date: c.date, notes: c.notes, amount: 0, lines: [] });
-                inv.amount = Math.round((inv.amount + c.amount) * 100) / 100;
-                inv.lines.push(c.quantity > 1 ? `${c.description} × ${c.quantity}` : c.description);
-            });
+            // One row per additional invoice (voided ones are listed but add nothing; deleted ones never come)
+            const lineText = l => l.quantity > 1 ? `${l.description} × ${l.quantity}` : l.description;
             const moves = [
-                ...invoices.map(i => ({
-                    kind: 'charge', date: i.date, ref: i.number, charge: i.amount, payment: 0, order: 0, id: i.invoice_id,
-                    note: __('Invoice :number. :package', { number: i.number, package: i.lines.join(', ') }), notes: i.notes,
-                    print: () => `openAdditionalInvoice(${i.invoice_id})`,
+                ...(student.invoices || []).map(i => ({
+                    kind: 'charge', date: i.date, ref: i.number, charge: i.voided ? 0 : i.amount, payment: 0, order: 0, id: i.db_id,
+                    voided: i.voided, voidedAmount: i.amount, invoiceId: i.db_id,
+                    note: __('Invoice :number. :package', { number: i.number, package: i.lines.map(lineText).join(', ') })
+                        + (i.discount_amount ? ` · ${__('Descuento')} ${money(i.discount_amount)}` : ''),
+                    notes: i.voided ? __('Anulada el :date. No cuenta en el saldo.', { date: i.voided_at }) + (i.notes ? ` · ${i.notes}` : '') : i.notes,
+                    print: () => `openAdditionalInvoice(${i.db_id})`,
                 })),
                 ...ownPayments.map(p => ({
                     kind: 'payment', date: p.payment_date, ref: p.id, charge: 0, payment: p.amount, order: 1, id: p.db_id,
@@ -125,13 +122,15 @@
                         </thead>
                         <tbody class="divide-y divide-slate-800/60">
                             ${entries.map(e => `
-                                <tr class="${e.kind === 'charge' ? 'bg-slate-800/30' : ''}">
-                                    <td class="py-1.5 pr-2">${e.print
+                                <tr class="${e.voided ? 'opacity-60' : e.kind === 'charge' ? 'bg-slate-800/30' : ''}">
+                                    <td class="py-1.5 pr-2 whitespace-nowrap">${e.print
                                         ? `<button type="button" onclick="${e.print()}" class="${iconBtn}" title="${escapeAttr(e.kind === 'charge' ? __('Invoice') : __('Recibo'))}"><i class="fa-solid fa-print"></i></button>`
-                                        : ''}</td>
+                                        : ''}${e.invoiceId ? `${!e.voided
+                                            ? `<button type="button" onclick="voidInvoice(${e.invoiceId})" class="w-7 h-7 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-amber-400 transition" title="${escapeAttr(__('Anular factura'))}"><i class="fa-solid fa-ban"></i></button>`
+                                            : ''}<button type="button" onclick="deleteInvoice(${e.invoiceId})" class="w-7 h-7 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-red-400 transition" title="${escapeAttr(__('Eliminar factura'))}"><i class="fa-solid fa-trash-can"></i></button>` : ''}</td>
                                     <td class="py-2 pr-3 font-mono text-slate-400 whitespace-nowrap">${esc(e.date)}</td>
-                                    <td class="py-2 pr-3 font-bold ${e.kind === 'charge' ? 'text-slate-200' : 'text-amber-500'} whitespace-nowrap">${esc(e.ref)}</td>
-                                    <td class="py-2 pr-3 text-right font-mono ${e.charge ? 'text-slate-100 font-bold' : 'text-slate-600'}">${money(e.charge)}</td>
+                                    <td class="py-2 pr-3 font-bold ${e.kind === 'charge' ? 'text-slate-200' : 'text-amber-500'} whitespace-nowrap">${esc(e.ref)}${e.voided ? ' <span class="ml-1 text-[10px] font-black bg-red-600 text-white px-1.5 py-0.5 rounded">VOID</span>' : ''}</td>
+                                    <td class="py-2 pr-3 text-right font-mono ${e.charge ? 'text-slate-100 font-bold' : 'text-slate-600'}">${e.voided ? `<span class="line-through">${money(e.voidedAmount)}</span>` : money(e.charge)}</td>
                                     <td class="py-2 pr-3 text-right font-mono ${e.payment ? 'text-green-500 font-bold' : 'text-slate-600'}">${money(e.payment)}</td>
                                     <td class="py-2 pr-3 text-right font-mono text-slate-400">${money(e.balance)}</td>
                                     <td class="py-2 text-xs text-slate-300">${esc(e.note)}${e.method ? ` <span class="text-slate-500">· ${esc(e.method)}</span>` : ''}${e.notes ? `<span class="block text-[11px] text-slate-500">${esc(e.notes)}</span>` : ''}</td>
@@ -150,4 +149,54 @@
                         </tfoot>` : ''}
                     </table>
                 </div>`;
+        }
+
+        // ---------- Void / delete an additional invoice (always confirmed first) ----------
+        function invoiceStudent(invoiceDbId) {
+            return students.find(s => (s.invoices || []).some(i => i.db_id === invoiceDbId));
+        }
+
+        function voidInvoice(invoiceDbId) {
+            const student = invoiceStudent(invoiceDbId);
+            const inv = student?.invoices.find(i => i.db_id === invoiceDbId);
+            if (!inv) return;
+            if (!confirm(__('¿Anular la factura :number por :amount?\n\nSeguirá apareciendo marcada como ANULADA, pero su monto, sus clases y servicios dejarán de contar en la cuenta del estudiante. Esto no se puede deshacer.', { number: inv.number, amount: money(inv.amount) }))) return;
+            removeInvoice(invoiceDbId, 'PUT', `{{ url('invoices') }}/${invoiceDbId}/void`, __('Factura :number anulada.', { number: inv.number }));
+        }
+
+        function deleteInvoice(invoiceDbId) {
+            const student = invoiceStudent(invoiceDbId);
+            const inv = student?.invoices.find(i => i.db_id === invoiceDbId);
+            if (!inv) return;
+            const question = inv.voided
+                ? __('¿Eliminar la factura anulada :number?\n\nDejará de mostrarse en todas las pantallas. Esto no se puede deshacer.', { number: inv.number })
+                : __('¿Eliminar la factura :number por :amount?\n\nDejará de mostrarse en todas las pantallas y su monto, sus clases y servicios dejarán de contar en la cuenta del estudiante. Esto no se puede deshacer.', { number: inv.number, amount: money(inv.amount) });
+            if (!confirm(question)) return;
+            removeInvoice(invoiceDbId, 'DELETE', `{{ url('invoices') }}/${invoiceDbId}`, __('Factura :number eliminada.', { number: inv.number }));
+        }
+
+        function removeInvoice(invoiceDbId, method, url, done) {
+            apiRequest(url, method).then(res => {
+                const updated = res.student;
+                const idx = students.findIndex(s => s.db_id === updated.db_id);
+                if (idx !== -1) students[idx] = updated;
+                showToast(done, 'success');
+
+                // Student page: keep the profile's money fields in sync so saving the profile doesn't undo it
+                const editing = getEditingStudent();
+                if (editing) {
+                    if (editing.db_id === updated.db_id) {
+                        renderPlanOptions(updated.plan, updated.cost || 0);
+                        document.getElementById('stu-plan').value = updated.plan || '';
+                        document.getElementById('stu-cost').value = updated.cost || 0;
+                        document.getElementById('stu-paid').value = updated.paid || 0;
+                        document.getElementById('stu-debt').value = updated.debt || 0;
+                    }
+                    renderStudentFormExtras(getEditingStudent());
+                }
+                initAgenda();
+                populatePaymentStudentsDropdown();
+                updateDashboardMetrics();
+                renderSheetTable();
+            }).catch(err => showToast(err.message, 'warning'));
         }

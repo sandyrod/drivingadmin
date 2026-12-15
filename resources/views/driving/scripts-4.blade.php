@@ -747,6 +747,8 @@
             document.getElementById('pkg-description').value = pkg.description || '';
             document.getElementById('pkg-lessons').value = pkg.lessons;
             document.getElementById('pkg-prelicensing').checked = !!pkg.includes_prelicensing;
+            document.getElementById('pkg-rt-appointment').checked = !!pkg.includes_road_test_appointment;
+            document.getElementById('pkg-rt-car').checked = !!pkg.includes_road_test_car;
             document.getElementById('pkg-price').value = pkg.price;
             document.getElementById('pkg-active').checked = pkg.is_active;
             document.getElementById('pkg-landing').checked = pkg.show_on_landing;
@@ -801,6 +803,8 @@
                 description: document.getElementById('pkg-description').value.trim() || null,
                 lessons: parseInt(document.getElementById('pkg-lessons').value, 10),
                 includes_prelicensing: document.getElementById('pkg-prelicensing').checked,
+                includes_road_test_appointment: document.getElementById('pkg-rt-appointment').checked,
+                includes_road_test_car: document.getElementById('pkg-rt-car').checked,
                 price: parseFloat(document.getElementById('pkg-price').value),
                 is_active: document.getElementById('pkg-active').checked,
                 show_on_landing: document.getElementById('pkg-landing').checked,
@@ -883,6 +887,8 @@
             if (!p.show_on_landing) chips.push(chip('bg-slate-800 text-slate-500', 'fa-eye-slash', __('Oculto en la web')));
             if (p.is_featured) chips.push(chip('bg-amber-500/10 text-amber-500', 'fa-star', p.badge_text || __('Destacado')));
             if (p.includes_prelicensing) chips.push(chip('bg-teal-500/10 text-teal-400', 'fa-chalkboard-user', 'Pre-Licensing'));
+            if (p.includes_road_test_appointment) chips.push(chip('bg-violet-500/10 text-violet-400', 'fa-flag-checkered', 'Road Test Appointment'));
+            if (p.includes_road_test_car) chips.push(chip('bg-violet-500/10 text-violet-400', 'fa-car-side', 'Car for Road Test'));
             if (p.is_individual_service) chips.push(chip('bg-sky-500/10 text-sky-400', 'fa-list', p.service_group || __('Servicio individual')));
             const sale = packageSaleState(p);
             const until = p.sale_ends_on ? ' ' + __('hasta :date', { date: pkgDate(p.sale_ends_on) }) : '';

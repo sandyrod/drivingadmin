@@ -122,11 +122,14 @@ class Student extends Model
     }
 
     /**
-     * Additional packages bought after enrollment (oldest first).
+     * Additional packages bought after enrollment (oldest first): lines of the invoices that count,
+     * so voided and deleted invoices are left out of every balance.
      */
     public function charges()
     {
-        return $this->hasMany(StudentCharge::class)->orderBy('charge_date')->orderBy('id');
+        return $this->hasMany(StudentCharge::class)
+            ->whereHas('invoice', fn ($q) => $q->whereNull('voided_at'))
+            ->orderBy('charge_date')->orderBy('id');
     }
 
     /**
@@ -163,11 +166,12 @@ class Student extends Model
      * copied, so later changes to the package only affect new purchases.
      * Previous payments and additional packages (charges) are kept; the debt is recalculated.
      */
-    public function purchasePackage(Package $package): void
+    public function purchasePackage(Package $package, ?float $price = null): void
     {
         $extraAmount = $this->exists ? (float) $this->charges()->sum('amount') : 0;
         $extraLessons = $this->exists ? (int) $this->charges()->sum('lessons') : 0;
-        $total = $package->currentPrice() + $extraAmount;
+        // $price: price after discounts (Ledger); by default today's catalog price
+        $total = round(($price ?? $package->currentPrice()) + $extraAmount, 2);
         $debt = max(0, $total - (float) $this->paid_amount);
 
         $this->fill([
@@ -189,58 +193,92 @@ class Student extends Model
     }
 
     /**
-     * New invoice with one or more lines. $lines: [['package' => Package, 'quantity' => int], ...].
-     * Each line is billed at today's package price × quantity; the totals go to the debt and the
-     * lessons to the lessons available. The caller saves the student.
+     * New invoice with one or more lines. $lines: [['package' => Package, 'quantity' => int,
+     * 'discount_type' => ?string, 'discount_value' => ?float], ...], billed at today's package price.
+     * Lines already priced (with 'amount', see InvoicePricing) are stored as they come.
+     * $discount: ['type' => ?string, 'value' => ?float] on the invoice total.
+     * The totals go to the debt and the lessons to the lessons available. The caller saves the student.
      */
-    public function addInvoice(array $lines, string $date, ?string $notes = null): StudentInvoice
+    public function addInvoice(array $lines, string $date, ?string $notes = null, array $discount = []): StudentInvoice
     {
-        $invoice = $this->invoices()->create(['invoice_date' => $date, 'notes' => $notes]);
+        if (!array_key_exists('amount', $lines[0] ?? [])) {
+            $lines = array_map(fn ($l) => $l + ['unit_price' => $l['package']->currentPrice()], $lines);
+            $priced = \App\Support\InvoicePricing::price($lines, $discount['type'] ?? null, $discount['value'] ?? null);
+            $lines = $priced['lines'];
+        }
+
+        $invoice = $this->invoices()->create([
+            'invoice_date' => $date,
+            'notes' => $notes,
+            'discount_type' => ($discount['type'] ?? null) && (float) ($discount['value'] ?? 0) > 0 ? $discount['type'] : null,
+            'discount_value' => ($discount['type'] ?? null) && (float) ($discount['value'] ?? 0) > 0 ? $discount['value'] : null,
+            'discount_amount' => round(array_sum(array_column($lines, 'invoice_discount_share')), 2),
+        ]);
 
         foreach ($lines as $line) {
             /** @var Package $package */
             $package = $line['package'];
-            $quantity = max(1, (int) ($line['quantity'] ?? 1));
-            $unit = $package->currentPrice();
+            $quantity = max(1, (int) $line['quantity']);
+            $hasDiscount = ($line['discount_amount'] ?? 0) > 0;
 
             $invoice->charges()->create([
                 'student_id' => $this->id,
                 'package_id' => $package->id,
                 'description' => $package->name,
                 'quantity' => $quantity,
-                'unit_price' => $unit,
+                'unit_price' => $line['unit_price'],
+                'discount_type' => $hasDiscount ? $line['discount_type'] : null,
+                'discount_value' => $hasDiscount ? $line['discount_value'] : null,
+                'discount_amount' => $line['discount_amount'] ?? 0,
+                'invoice_discount_share' => $line['invoice_discount_share'] ?? 0,
                 'lessons' => $package->lessons * $quantity,
-                'amount' => round($unit * $quantity, 2),
+                'amount' => $line['amount'],
                 'charge_date' => $date,
             ]);
         }
 
         $invoice->load('charges');
-        $this->plan_cost = round((float) $this->plan_cost + (float) $invoice->charges->sum('amount'), 2);
-        $this->package_lessons = (int) $this->package_lessons + (int) $invoice->charges->sum('lessons');
-        $this->debt_amount = max(0, round((float) $this->plan_cost - (float) $this->paid_amount, 2));
-        $this->status = $this->debt_amount > 0 ? 'active' : 'al_dia';
+        $this->applyInvoice($invoice, 1);
 
         return $invoice;
     }
 
     /**
-     * Pre-Licensing classes (5 h) bought, by package: the enrollment package and every invoice line
-     * whose catalog package includes the course (one class per unit). [['name' => ..., 'count' => n], ...]
+     * Add (+1) or take away (-1) an invoice's total and lessons from the student's account
+     * (voiding or deleting an invoice takes it away). The caller saves the student.
      */
-    public function preLicensingPacks(): array
+    public function applyInvoice(StudentInvoice $invoice, int $sign): void
+    {
+        $this->plan_cost = max(0, round((float) $this->plan_cost + $sign * $invoice->total(), 2));
+        $this->package_lessons = max(0, (int) $this->package_lessons + $sign * $invoice->lessonsTotal());
+        $this->debt_amount = max(0, round((float) $this->plan_cost - (float) $this->paid_amount, 2));
+        $this->status = $this->debt_amount > 0 ? 'active' : 'al_dia';
+    }
+
+    /**
+     * Services bought that leave something to schedule, by package: the enrollment package and every
+     * invoice line whose catalog package has $flag (includes_prelicensing, includes_road_test_appointment,
+     * includes_road_test_car), one per unit. [['name' => ..., 'count' => n], ...]
+     */
+    public function servicePacks(string $flag): array
     {
         $packs = [];
-        if ($this->package_id && $this->packageModel?->includes_prelicensing) {
+        if ($this->package_id && $this->packageModel?->{$flag}) {
             $packs[] = ['name' => $this->package, 'count' => 1];
         }
         foreach ($this->charges as $c) {
-            if ($c->package?->includes_prelicensing) {
+            if ($c->package?->{$flag}) {
                 $packs[] = ['name' => $c->description, 'count' => max(1, (int) $c->quantity)];
             }
         }
 
         return $packs;
+    }
+
+    /** Pre-Licensing classes (5 h) bought, by package. */
+    public function preLicensingPacks(): array
+    {
+        return $this->servicePacks('includes_prelicensing');
     }
 
     public function preLicensingBought(): int
@@ -317,6 +355,11 @@ class Student extends Model
             'charges' => $this->charges->map->toDashboardArray()->values()->all(),
             // Pre-Licensing classes bought (booked ones are counted from the lessons)
             'prelicensing' => $this->preLicensingPacks(),
+            // Road Test Appointment / Car for the Road Test bought (each one leaves a Road Test to schedule)
+            'road_test_appointment' => $this->servicePacks('includes_road_test_appointment'),
+            'road_test_car' => $this->servicePacks('includes_road_test_car'),
+            // Additional invoices that are shown (active and voided; deleted ones never)
+            'invoices' => $this->invoices->map->toDashboardArray()->values()->all(),
             'license' => $activeLicense ? [
                 'license_number' => $activeLicense->license_number,
                 'expiration_date' => $activeLicense->expiration_date,
