@@ -72,7 +72,8 @@
         </div>
     @else
         <div class="grid grid-cols-2 border-t border-slate-100" title="{{ $lockedHint }}">
-            <button type="button" disabled class="w-full py-3.5 font-bold text-sm cursor-not-allowed {{ $l->status === 'completed' ? 'bg-green-50 text-green-700/60' : 'bg-slate-100 text-slate-400' }}"><i class="fa-solid fa-check"></i> {{ __('Completada') }}</button>
+            {{-- Scheduled (not completed yet): green, still locked until the class starts --}}
+            <button type="button" disabled class="w-full py-3.5 font-bold text-sm cursor-not-allowed {{ $l->status === 'completed' ? 'bg-green-50 text-green-700/60' : ($l->status === 'scheduled' ? 'bg-green-600/80 text-white' : 'bg-slate-100 text-slate-400') }}"><i class="fa-solid fa-check"></i> {{ __('Completada') }}</button>
             <button type="button" disabled class="w-full py-3.5 font-bold text-sm cursor-not-allowed border-l border-slate-200 {{ $l->status === 'no_show' ? 'bg-red-50 text-red-600/60' : 'bg-slate-100 text-slate-400' }}"><i class="fa-solid fa-user-xmark"></i> {{ __('No asistió') }}</button>
         </div>
         <p class="text-[11px] text-slate-400 text-center py-1.5 bg-slate-50">{{ $lockedHint }}</p>
