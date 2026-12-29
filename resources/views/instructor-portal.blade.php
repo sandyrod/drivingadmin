@@ -66,8 +66,8 @@
         </form>
 
         {{-- Tabs --}}
-        <nav class="grid grid-cols-3 gap-1 bg-white rounded-2xl border border-slate-200 p-1 shadow-sm">
-            @foreach(['pendientes' => ['Pendientes', 'fa-list-check'], 'completadas' => ['Completadas', 'fa-circle-check'], 'no-asistio' => ['No asistió', 'fa-user-xmark']] as $key => [$label, $tabIcon])
+        <nav class="grid grid-cols-4 gap-1 bg-white rounded-2xl border border-slate-200 p-1 shadow-sm">
+            @foreach(['pendientes' => ['Pendientes', 'fa-list-check'], 'completadas' => ['Completadas', 'fa-circle-check'], 'no-asistio' => ['No asistió', 'fa-user-xmark'], 'canceladas' => ['Canceladas', 'fa-ban']] as $key => [$label, $tabIcon])
                 <a href="{{ $tabUrl($key) }}"
                     class="rounded-xl px-1 py-2 text-center text-xs sm:text-sm font-bold transition {{ $tab === $key ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-100' }}">
                     <i class="fa-solid {{ $tabIcon }}"></i> {{ __($label) }}
@@ -121,7 +121,7 @@
         @else
             <section class="space-y-3">
                 @forelse($lessons as $l)
-                    @include('instructor-portal-lesson', ['l' => $l, 'canMark' => false, 'lockedHint' => __('Clase ya marcada. Si fue un error, avisa a la oficina.')])
+                    @include('instructor-portal-lesson', ['l' => $l, 'canMark' => false, 'lockedHint' => $tab === 'canceladas' ? __('Clase cancelada. Si fue un error, avisa a la oficina.') : __('Clase ya marcada. Si fue un error, avisa a la oficina.')])
                 @empty
                     <p class="bg-white rounded-xl border border-slate-200 px-4 py-6 text-sm text-slate-500 text-center">
                         <i class="fa-regular fa-folder-open"></i>
@@ -129,6 +129,8 @@
                             {{ __('No hay clases que coincidan con la búsqueda.') }}
                         @elseif($tab === 'completadas')
                             {{ __('Aún no tienes clases completadas.') }}
+                        @elseif($tab === 'canceladas')
+                            {{ __('No tienes clases canceladas.') }}
                         @else
                             {{ __('No tienes clases marcadas como "no asistió".') }}
                         @endif

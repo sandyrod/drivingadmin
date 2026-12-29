@@ -4,6 +4,7 @@
         'scheduled' => [__('Programada'), 'bg-amber-100 text-amber-700'],
         'completed' => [__('Completada'), 'bg-green-100 text-green-700'],
         'no_show' => [__('No asistió'), 'bg-red-100 text-red-700'],
+        'cancelled' => [__('Cancelada'), 'bg-slate-200 text-slate-600'],
     ];
     $days = [__('Dom'), __('Lun'), __('Mar'), __('Mié'), __('Jue'), __('Vie'), __('Sáb')];
     $student = $l->student;
@@ -53,9 +54,19 @@
         @if($student?->restrictions)
             <p class="text-slate-600"><i class="fa-solid fa-glasses text-brand w-4"></i> {{ __('Restricción:') }} {{ $student->restrictions }}</p>
         @endif
+        @if($l->status === 'cancelled')
+            <div class="mt-2 rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-800">
+                <p><span class="font-black uppercase">{{ __('Motivo de cancelación') }}:</span> {{ $l->cancel_reason ?: __('Sin motivo registrado') }}</p>
+                @if($l->cancelled_by || $l->cancelled_at)
+                    <p class="text-red-600/80 mt-0.5">{{ $l->cancelled_by }}{{ $l->cancelled_by && $l->cancelled_at ? ' · ' : '' }}{{ $l->cancelled_at?->format('m/d/Y g:i A') }}</p>
+                @endif
+            </div>
+        @endif
     </div>
 
-    @if($canMark)
+    @if($l->status === 'cancelled')
+        <p class="text-[11px] text-slate-400 text-center py-1.5 bg-slate-50 border-t border-slate-100">{{ $lockedHint }}</p>
+    @elseif($canMark)
         <div class="grid grid-cols-2 border-t border-slate-100">
             <form method="POST" action="{{ route('instructor.portal.status', [$token, $l->id]) }}"
                 data-msg="{{ __('¿Marcar la clase de :name como COMPLETADA?', ['name' => $student?->first_name ?: __('este estudiante')]) }}" onsubmit="return confirm(this.dataset.msg)">
@@ -77,5 +88,23 @@
             <button type="button" disabled class="w-full py-3.5 font-bold text-sm cursor-not-allowed border-l border-slate-200 {{ $l->status === 'no_show' ? 'bg-red-50 text-red-600/60' : 'bg-slate-100 text-slate-400' }}"><i class="fa-solid fa-user-xmark"></i> {{ __('No asistió') }}</button>
         </div>
         <p class="text-[11px] text-slate-400 text-center py-1.5 bg-slate-50">{{ $lockedHint }}</p>
+    @endif
+
+    @if($roadTest && $l->status === 'scheduled')
+        <details class="border-t border-slate-100 group">
+            <summary class="list-none cursor-pointer w-full py-3 text-center text-sm font-bold text-slate-600 hover:bg-slate-50">
+                <i class="fa-solid fa-ban"></i> {{ __('Cancelar Road Test') }}
+            </summary>
+            <form method="POST" action="{{ route('instructor.portal.status', [$token, $l->id]) }}" class="px-4 pb-4 space-y-2"
+                data-msg="{{ __('¿Cancelar el Road Test de :name?', ['name' => $student?->first_name ?: __('este estudiante')]) }}" onsubmit="return confirm(this.dataset.msg)">
+                @csrf
+                <input type="hidden" name="status" value="cancelled">
+                <label class="block text-xs font-bold text-slate-500">{{ __('Motivo de la cancelación') }} <span class="text-red-600">*</span>
+                    <textarea name="reason" required maxlength="500" rows="2" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal text-slate-800 focus:border-brand focus:outline-none"
+                        placeholder="{{ __('Ej.: el DMV canceló la cita, el estudiante no trajo documentos...') }}"></textarea>
+                </label>
+                <button class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm"><i class="fa-solid fa-ban"></i> {{ __('Confirmar cancelación') }}</button>
+            </form>
+        </details>
     @endif
 </article>

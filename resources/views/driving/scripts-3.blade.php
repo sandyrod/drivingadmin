@@ -332,8 +332,10 @@
             const pendingPre = has ? studentPendingPreLicensing(student) : [];
             const pendingRoad = has ? studentPendingRoadTests(student) : [];
             // Table: oldest first; cancelled lessons hidden unless the user asks to see them
-            const cancelledCount = ownLessons.filter(l => l.status === 'cancelled').length;
-            const shownLessons = ownLessons.filter(l => sfShowCancelledLessons || l.status !== 'cancelled').slice().sort(byStart);
+            // (cancelled road tests always stay visible, with their reason, for audit)
+            const hiddenCancelled = l => l.status === 'cancelled' && !isRoadTest(l);
+            const cancelledCount = ownLessons.filter(hiddenCancelled).length;
+            const shownLessons = ownLessons.filter(l => sfShowCancelledLessons || !hiddenCancelled(l)).slice().sort(byStart);
             document.getElementById('sf-lessons-count').textContent = count(ownLessons.length - cancelledCount + pending.length + pendingPre.length + pendingRoad.length);
             const pendingHtml = pending.length || pendingPre.length || pendingRoad.length ? `
                 <div class="mb-5">
@@ -394,7 +396,7 @@
                                     <td class="py-2 pr-3 font-mono text-slate-400 whitespace-nowrap">${esc(l.time)}–${esc(l.end_time)}</td>
                                     <td class="py-2 pr-3 text-slate-300">${esc(l.instructor_name)}</td>
                                     <td class="py-2 pr-3 text-xs text-slate-500">${esc(l.vehicle || '—')}</td>
-                                    <td class="py-2 pr-3">${statusBadge(l)}</td>
+                                    <td class="py-2 pr-3">${statusBadge(l)}${cancelInfoHtml(l)}</td>
                                     <td class="py-2 text-xs text-slate-400">
                                         ${l.location ? `<span class="text-violet-300">${esc(l.location)}</span><span class="flex gap-3 mt-0.5" onclick="event.stopPropagation()">${mapLinks(l.location)}</span>` : ''}
                                         ${l.notes ? `<span class="block">${esc(l.notes)}</span>` : ''}
@@ -626,6 +628,15 @@
             no_show:   { label: __('No asistió'), cls: 'bg-red-500/10 text-red-400' },
             cancelled: { label: __('Cancelada'), cls: 'bg-slate-800 text-slate-500' },
         };
+
+        // Audit line of a cancelled lesson: reason, who cancelled it and when
+        function cancelInfoHtml(l) {
+            if (l.status !== 'cancelled') return '';
+            const who = [l.cancelled_by, l.cancelled_at].filter(Boolean).join(' · ');
+            return `<span class="block mt-1 max-w-[18rem] text-[11px] leading-snug ${l.cancel_reason ? 'text-red-300' : 'text-slate-500 italic'}">
+                <i class="fa-solid fa-ban"></i> ${l.cancel_reason ? esc(l.cancel_reason) : esc(__('Sin motivo registrado'))}
+                ${who ? `<span class="block text-[10px] text-slate-500 not-italic">${esc(who)}</span>` : ''}</span>`;
+        }
 
         // Lesson being rescheduled (null = booking a new one)
         let editingLessonId = null;

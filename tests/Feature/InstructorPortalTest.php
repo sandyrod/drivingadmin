@@ -143,9 +143,40 @@ class InstructorPortalTest extends TestCase
         $this->from($url)->post("{$url}/lessons/{$other->id}", ['status' => 'no_show'])->assertSessionHas('ok');
         $this->assertSame(Lesson::STATUS_NO_SHOW, $other->fresh()->status);
 
-        // Instructors can't cancel through the link
+        // Instructors can't cancel regular lessons through the link
         $third = $this->lesson(-180);
-        $this->from($url)->post("{$url}/lessons/{$third->id}", ['status' => 'cancelled'])->assertSessionHasErrors('status');
+        $this->from($url)->post("{$url}/lessons/{$third->id}", ['status' => 'cancelled', 'reason' => 'x'])->assertSessionHas('error');
+        $this->assertSame(Lesson::STATUS_SCHEDULED, $third->fresh()->status);
+    }
+
+    public function test_instructor_cancels_a_road_test_with_a_reason(): void
+    {
+        $url = $this->portal();
+        // Can be cancelled before it starts
+        $test = $this->lesson(24 * 60, ['type' => 'road_test', 'location' => 'DMV Red Hook']);
+
+        $this->get($url)->assertSee('Cancelar Road Test')->assertSee('name="status" value="cancelled"', false);
+
+        // The reason is required
+        $this->from($url)->post("{$url}/lessons/{$test->id}", ['status' => 'cancelled', 'reason' => '  '])->assertSessionHas('error');
+        $this->assertSame(Lesson::STATUS_SCHEDULED, $test->fresh()->status);
+
+        $this->from($url)->post("{$url}/lessons/{$test->id}", ['status' => 'cancelled', 'reason' => 'El DMV canceló la cita'])
+            ->assertRedirect($url)->assertSessionHas('ok');
+
+        $test->refresh();
+        $this->assertSame(Lesson::STATUS_CANCELLED, $test->status);
+        $this->assertSame('El DMV canceló la cita', $test->cancel_reason);
+        $this->assertSame('Ivan Teacher (instructor)', $test->cancelled_by);
+        $this->assertNotNull($test->cancelled_at);
+        $this->assertSame(1, $test->calendar_sequence);
+        Notification::assertSentOnDemand(LessonNotification::class);
+
+        // Shown in the "Canceladas" tab with its reason
+        $this->get("{$url}?tab=canceladas")->assertOk()
+            ->assertSee('Motivo de cancelación')
+            ->assertSee('El DMV canceló la cita')
+            ->assertSee('Ivan Teacher (instructor)');
     }
 
     public function test_future_and_other_instructors_lessons_cannot_be_marked(): void

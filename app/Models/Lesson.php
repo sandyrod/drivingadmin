@@ -50,6 +50,9 @@ class Lesson extends Model
         'duration_minutes',
         'status',
         'notes',
+        'cancel_reason',
+        'cancelled_by',
+        'cancelled_at',
         'calendar_sequence',
         'reminder_sent_at',
         'final_reminder_sent_at',
@@ -64,6 +67,7 @@ class Lesson extends Model
             'calendar_sequence' => 'integer',
             'reminder_sent_at' => 'datetime',
             'final_reminder_sent_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 
@@ -92,6 +96,21 @@ class Lesson extends Model
     public function scopeUsingPackage($query)
     {
         return $query->active()->where('type', self::TYPE_LESSON);
+    }
+
+    /**
+     * Cancel the lesson keeping the audit trail: reason, who cancelled it and when (school time).
+     * The calendar sequence goes up so the calendar invitations get the cancellation.
+     */
+    public function cancel(?string $reason, string $by): void
+    {
+        $this->update([
+            'status' => self::STATUS_CANCELLED,
+            'cancel_reason' => $reason !== null && trim($reason) !== '' ? trim($reason) : null,
+            'cancelled_by' => mb_substr($by, 0, 150),
+            'cancelled_at' => now(config('app.school_timezone'))->format('Y-m-d H:i:s'),
+            'calendar_sequence' => $this->calendar_sequence + 1,
+        ]);
     }
 
     public function isRoadTest(): bool
@@ -144,6 +163,9 @@ class Lesson extends Model
             'location' => $this->location,
             'status' => $this->status,
             'notes' => $this->notes,
+            'cancel_reason' => $this->cancel_reason,
+            'cancelled_by' => $this->cancelled_by,
+            'cancelled_at' => $this->cancelled_at?->format('Y-m-d H:i'),
         ];
     }
 }

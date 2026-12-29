@@ -966,5 +966,20 @@
     "Marca las columnas que se ven en cada hoja. Aplica para todos los usuarios.": "Check the columns shown in each sheet. It applies to every user.",
     "Mostrar todas": "Show all",
     "Deja al menos una columna visible en :sheet.": "Leave at least one visible column in :sheet.",
-    "Columnas guardadas.": "Columns saved."
+    "Columnas guardadas.": "Columns saved.",
+    "Indica el motivo de la cancelación del Road Test.": "Enter the reason for cancelling the Road Test.",
+    "Solo los Road Test se pueden cancelar desde aquí.": "Only Road Tests can be cancelled from here.",
+    "Road Test cancelado": "Road Test cancelled",
+    "Canceladas": "Cancelled",
+    "No tienes clases canceladas.": "You have no cancelled lessons.",
+    "Clase cancelada. Si fue un error, avisa a la oficina.": "Lesson cancelled. If this was a mistake, let the office know.",
+    "Motivo de cancelación": "Cancellation reason",
+    "Sin motivo registrado": "No reason recorded",
+    "Cancelar Road Test": "Cancel Road Test",
+    "¿Cancelar el Road Test de :name?": "Cancel :name's Road Test?",
+    "Motivo de la cancelación": "Reason for the cancellation",
+    "Ej.: el DMV canceló la cita, el estudiante no trajo documentos...": "E.g.: the DMV cancelled the appointment, the student didn't bring documents...",
+    "Confirmar cancelación": "Confirm cancellation",
+    "Motivo de la cancelación (obligatorio):": "Reason for the cancellation (required):",
+    "Motivo de la cancelación (opcional):": "Reason for the cancellation (optional):"
 }

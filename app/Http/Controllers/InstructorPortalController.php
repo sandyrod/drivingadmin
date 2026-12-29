@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Instructor;
 use App\Models\Lesson;
+use App\Notifications\LessonNotification;
+use App\Services\LessonNotifier;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -28,7 +30,12 @@ class InstructorPortalController extends Controller
         'pendientes' => Lesson::STATUS_SCHEDULED,
         'completadas' => Lesson::STATUS_COMPLETED,
         'no-asistio' => Lesson::STATUS_NO_SHOW,
+        'canceladas' => Lesson::STATUS_CANCELLED,
     ];
+
+    public function __construct(private LessonNotifier $notifier)
+    {
+    }
 
     /** Student columns the search box looks in */
     private const SEARCH_COLUMNS = [
@@ -75,6 +82,7 @@ class InstructorPortalController extends Controller
             'pendientes' => $pendingQuery()->count(),
             'completadas' => $base()->where('status', Lesson::STATUS_COMPLETED)->count(),
             'no-asistio' => $base()->where('status', Lesson::STATUS_NO_SHOW)->count(),
+            'canceladas' => $base()->where('status', Lesson::STATUS_CANCELLED)->count(),
         ];
 
         $view = [
@@ -109,22 +117,42 @@ class InstructorPortalController extends Controller
     {
         $instructor = $this->instructor($token);
         $validated = $request->validate([
-            'status' => ['required', Rule::in([Lesson::STATUS_COMPLETED, Lesson::STATUS_NO_SHOW])],
+            'status' => ['required', Rule::in([Lesson::STATUS_COMPLETED, Lesson::STATUS_NO_SHOW, Lesson::STATUS_CANCELLED])],
+            'reason' => 'nullable|string|max:500',
         ]);
 
         $lesson = $instructor->lessons()->whereKey($lessonId)->firstOrFail();
         $now = Carbon::now(config('app.school_timezone'))->format('Y-m-d H:i:s');
+        $cancelled = $validated['status'] === Lesson::STATUS_CANCELLED;
 
         if ($lesson->status !== Lesson::STATUS_SCHEDULED) {
             return back()->with('error', __('Esa clase ya estaba marcada.'));
         }
+
+        $student = trim(($lesson->student?->first_name ?? '') . ' ' . ($lesson->student?->last_name ?? ''));
+
+        // Only road tests can be cancelled from the portal, always with a reason (audit);
+        // they can be cancelled before they start (e.g. the DMV cancelled the appointment)
+        if ($cancelled) {
+            if (!$lesson->isRoadTest()) {
+                return back()->with('error', __('Solo los Road Test se pueden cancelar desde aquí.'));
+            }
+            $reason = trim((string) ($validated['reason'] ?? ''));
+            if ($reason === '') {
+                return back()->with('error', __('Indica el motivo de la cancelación del Road Test.'));
+            }
+
+            $lesson->cancel($reason, trim($instructor->first_name . ' ' . $instructor->last_name) . ' (' . __('instructor') . ')');
+            $this->notifier->notify($lesson, LessonNotification::CANCELLED);
+
+            return back()->with('ok', __('Road Test cancelado') . ($student ? ': ' . $student : '') . '.');
+        }
+
         if ($lesson->starts_at->format('Y-m-d H:i:s') > $now) {
             return back()->with('error', __('Solo puedes marcar una clase cuando ya empezó.'));
         }
 
         $lesson->update(['status' => $validated['status']]);
-
-        $student = trim(($lesson->student?->first_name ?? '') . ' ' . ($lesson->student?->last_name ?? ''));
 
         return back()->with('ok', ($validated['status'] === Lesson::STATUS_COMPLETED ? __('Clase completada') : __('Marcada como "no asistió"'))
             . ($student ? ': ' . $student : '') . '.');

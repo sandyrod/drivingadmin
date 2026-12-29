@@ -189,9 +189,23 @@
                 no_show: __('¿Marcar que :name no asistió? Las horas de la clase se descontarán del paquete.', qv),
                 cancelled: __('¿Cancelar la clase de :name (:date :time)? Las horas volverán a quedar disponibles.', qv),
             }[status];
-            if (!confirm(question)) return;
+            const payload = { status };
+            if (status === 'cancelled') {
+                // Cancellations keep their reason for audit; road tests can't be cancelled without one
+                const roadTest = isRoadTest(lesson);
+                let reason = '';
+                do {
+                    reason = prompt(question + '\n\n' + (roadTest ? __('Motivo de la cancelación (obligatorio):') : __('Motivo de la cancelación (opcional):')), reason);
+                    if (reason === null) return;   // not confirmed
+                    reason = reason.trim();
+                    if (roadTest && !reason) showToast(__('Indica el motivo de la cancelación del Road Test.'), 'warning');
+                } while (roadTest && !reason);
+                payload.reason = reason.slice(0, 500);
+            } else if (!confirm(question)) {
+                return;
+            }
 
-            return apiRequest(`{{ url('lessons') }}/${dbId}/status`, 'PUT', { status })
+            return apiRequest(`{{ url('lessons') }}/${dbId}/status`, 'PUT', payload)
                 .then(res => {
                     const idx = lessons.findIndex(l => l.db_id === dbId);
                     if (idx !== -1) lessons[idx] = res.lesson;
@@ -651,7 +665,7 @@
                 rows: () => lessons,
                 emptyText: __('No hay clases agendadas'),
                 searchPlaceholder: __('Buscar por estudiante, instructor, vehículo o notas...'),
-                searchExtra: l => [l.notes, l.vehicle, l.location, isRoadTest(l) ? 'road test' : '', isPreLicensing(l) ? 'pre-licensing' : ''],
+                searchExtra: l => [l.notes, l.vehicle, l.location, l.cancel_reason, l.cancelled_by, isRoadTest(l) ? 'road test' : '', isPreLicensing(l) ? 'pre-licensing' : ''],
                 dateField: l => l.date,
                 filters: [
                     { id: 'type', label: __('Tipo'), value: l => l.type, format: t => lessonTypeLabel({ type: t }) },
@@ -681,7 +695,7 @@
                         <td class="px-4 py-3 font-semibold text-slate-200">${isRoadTest(l) ? '<span class="inline-flex items-center gap-1 bg-violet-600 text-white text-[10px] font-black px-2 py-0.5 rounded mb-1"><i class="fa-solid fa-flag-checkered"></i> ROAD TEST</span><br>' : ''}${isPreLicensing(l) ? '<span class="inline-flex items-center gap-1 bg-teal-600 text-white text-[10px] font-black px-2 py-0.5 rounded mb-1"><i class="fa-solid fa-chalkboard-user"></i> PRE-LICENSING</span><br>' : ''}${esc(l.student_name)}${isRoadTest(l) && l.location ? `<span class="block text-[11px] font-normal text-violet-300 mt-0.5"><i class="fa-solid fa-location-dot"></i> ${esc(l.location)}</span><span class="flex gap-3 text-[10px] font-normal mt-0.5">${mapLinks(l.location)}</span>` : ''}${l.notes ? `<span class="block text-[10px] font-normal text-slate-500 italic truncate max-w-[14rem]" title="${esc(l.notes)}">${esc(l.notes)}</span>` : ''}</td>
                         <td class="px-4 py-3 text-slate-300">${esc(l.instructor_name)}${l.vehicle ? `<span class="block text-[10px] text-slate-500">${esc(l.vehicle)}</span>` : ''}</td>
                         <td class="px-4 py-3 text-slate-400 whitespace-nowrap">${!isDrivingLesson(l) ? formatMinutes(l.duration_minutes) : `${lessonsText(l.duration_minutes)}<span class="block text-[10px] text-slate-500">${formatMinutes(l.duration_minutes)}</span>`}</td>
-                        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${st.cls}">${st.label}</span></td>
+                        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${st.cls}">${st.label}</span>${cancelInfoHtml(l)}</td>
                         <td class="px-4 py-3 text-center space-x-1 whitespace-nowrap">${actions}</td>`;
                 },
                 afterRender: () => {

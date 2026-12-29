@@ -966,5 +966,20 @@
     "Marca las columnas que se ven en cada hoja. Aplica para todos los usuarios.": "Marca las columnas que se ven en cada hoja. Aplica para todos los usuarios.",
     "Mostrar todas": "Mostrar todas",
     "Deja al menos una columna visible en :sheet.": "Deja al menos una columna visible en :sheet.",
-    "Columnas guardadas.": "Columnas guardadas."
+    "Columnas guardadas.": "Columnas guardadas.",
+    "Indica el motivo de la cancelación del Road Test.": "Indica el motivo de la cancelación del Road Test.",
+    "Solo los Road Test se pueden cancelar desde aquí.": "Solo los Road Test se pueden cancelar desde aquí.",
+    "Road Test cancelado": "Road Test cancelado",
+    "Canceladas": "Canceladas",
+    "No tienes clases canceladas.": "No tienes clases canceladas.",
+    "Clase cancelada. Si fue un error, avisa a la oficina.": "Clase cancelada. Si fue un error, avisa a la oficina.",
+    "Motivo de cancelación": "Motivo de cancelación",
+    "Sin motivo registrado": "Sin motivo registrado",
+    "Cancelar Road Test": "Cancelar Road Test",
+    "¿Cancelar el Road Test de :name?": "¿Cancelar el Road Test de :name?",
+    "Motivo de la cancelación": "Motivo de la cancelación",
+    "Ej.: el DMV canceló la cita, el estudiante no trajo documentos...": "Ej.: el DMV canceló la cita, el estudiante no trajo documentos...",
+    "Confirmar cancelación": "Confirmar cancelación",
+    "Motivo de la cancelación (obligatorio):": "Motivo de la cancelación (obligatorio):",
+    "Motivo de la cancelación (opcional):": "Motivo de la cancelación (opcional):"
 }

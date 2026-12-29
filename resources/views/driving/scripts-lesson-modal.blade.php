@@ -277,6 +277,12 @@
                             <i class="fa-solid fa-circle-info text-sky-400"></i>
                             ${__('Esta clase está :status. Solo se pueden reprogramar clases que estén programadas.', { status: lessonStatusLabel(l.status).toLowerCase() })}
                         </div>
+                        ${l.status === 'cancelled' ? `
+                            <div class="rounded-xl border border-red-500/30 bg-red-500/10 p-4">
+                                <p class="text-[10px] font-bold uppercase tracking-wider text-red-400">${__('Motivo de cancelación')}</p>
+                                <p class="text-slate-200 mt-1">${l.cancel_reason ? esc(l.cancel_reason) : `<span class="italic text-slate-500">${__('Sin motivo registrado')}</span>`}</p>
+                                ${l.cancelled_by || l.cancelled_at ? `<p class="text-xs text-slate-500 mt-1">${esc([l.cancelled_by, l.cancelled_at].filter(Boolean).join(' · '))}</p>` : ''}
+                            </div>` : ''}
                         ${l.location ? `<p class="text-slate-400"><i class="fa-solid fa-location-dot"></i> ${esc(l.location)}</p>` : ''}
                         ${l.notes ? `<p class="text-slate-400"><i class="fa-solid fa-note-sticky"></i> ${esc(l.notes)}</p>` : ''}
                     </div>`;

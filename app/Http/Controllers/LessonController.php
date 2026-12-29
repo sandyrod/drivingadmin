@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class LessonController extends Controller
 {
@@ -300,6 +301,7 @@ class LessonController extends Controller
     {
         $validated = $request->validate([
             'status' => ['required', Rule::in([Lesson::STATUS_COMPLETED, Lesson::STATUS_CANCELLED, Lesson::STATUS_NO_SHOW])],
+            'reason' => 'nullable|string|max:500',
         ]);
 
         $lesson = Lesson::findOrFail($id);
@@ -308,9 +310,18 @@ class LessonController extends Controller
             return $this->fail(__('Solo se pueden modificar clases que estén programadas.'));
         }
 
+        $cancelled = $validated['status'] === Lesson::STATUS_CANCELLED;
+        // A cancelled road test must say why (audit)
+        if ($cancelled && $lesson->isRoadTest() && trim((string) ($validated['reason'] ?? '')) === '') {
+            throw ValidationException::withMessages(['reason' => __('Indica el motivo de la cancelación del Road Test.')]);
+        }
+
         try {
-            $cancelled = $validated['status'] === Lesson::STATUS_CANCELLED;
-            $lesson->update(['status' => $validated['status']] + ($cancelled ? ['calendar_sequence' => $lesson->calendar_sequence + 1] : []));
+            if ($cancelled) {
+                $lesson->cancel($validated['reason'] ?? null, $request->user()?->name ?? __('Sistema'));
+            } else {
+                $lesson->update(['status' => $validated['status']]);
+            }
             $lesson->load(['student', 'instructor', 'vehicle']);
 
             // A cancelled lesson is removed from both calendars; completed / no-show need no notice
