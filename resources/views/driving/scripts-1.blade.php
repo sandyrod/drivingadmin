@@ -10,6 +10,8 @@
         let payments = @json($payments);
 
         let packages = @json($packages);
+        // Columns hidden in each Google Sheets simulator sheet (Configuración): { students: ['phone', ...], ... }
+        let sheetHiddenColumns = @json((object) ($sheetHiddenColumns ?? []));
 
         let lessons = @json($lessons);
 
@@ -106,6 +108,7 @@
             document.getElementById('view-encuesta').classList.add('hidden');
             document.getElementById('view-sheets-db').classList.add('hidden');
             document.getElementById('view-apps-script').classList.add('hidden');
+            document.getElementById('view-configuracion').classList.add('hidden');
 
             // Show active
             document.getElementById(`view-${tabId}`).classList.remove('hidden');
@@ -189,6 +192,10 @@
             } else if (tabId === 'apps-script') {
                 sectionPre.innerText = __("Motor de flujos");
                 sectionTitle.innerText = __("Google Apps Script Console");
+            } else if (tabId === 'configuracion') {
+                sectionPre.innerText = __("Sistema");
+                sectionTitle.innerText = __("Configuración");
+                renderSheetColumnsSettings();
             }
 
             // Styling Buttons

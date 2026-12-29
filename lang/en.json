@@ -959,5 +959,12 @@
     "Saldo general (sin factura)": "General balance (no invoice)",
     "También se eliminarán :n abono(s) aplicados a esta factura por :amount: :list": ":n payment(s) applied to this invoice will also be deleted, for :amount: :list",
     "Aplicado a :number": "Applied to :number",
-    "Esa factura no existe o está anulada.": "That invoice does not exist or is voided."
+    "Esa factura no existe o está anulada.": "That invoice does not exist or is voided.",
+    "Configuración": "Settings",
+    "Sistema": "System",
+    "Columnas del Simulador de Google Sheets": "Google Sheets Simulator columns",
+    "Marca las columnas que se ven en cada hoja. Aplica para todos los usuarios.": "Check the columns shown in each sheet. It applies to every user.",
+    "Mostrar todas": "Show all",
+    "Deja al menos una columna visible en :sheet.": "Leave at least one visible column in :sheet.",
+    "Columnas guardadas.": "Columns saved."
 }

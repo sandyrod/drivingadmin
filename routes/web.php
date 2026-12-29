@@ -48,6 +48,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/students/{id}/package', [StudentController::class, 'assignPackage'])->name('students.package');
     Route::post('/students/{id}/charges', [StudentController::class, 'storeCharge'])->name('students.charges.store');
     Route::get('/invoices/{id}', [StudentController::class, 'printAdditionalInvoice'])->name('invoices.show');
+    Route::put('/settings/sheet-columns', [\App\Http\Controllers\SettingsController::class, 'updateSheetColumns'])->name('settings.sheet-columns');
     Route::put('/invoices/{id}/void', [StudentController::class, 'voidInvoice'])->name('invoices.void');
     Route::delete('/invoices/{id}', [StudentController::class, 'destroyInvoice'])->name('invoices.destroy');
     Route::get('/students/{id}/invoice', [StudentController::class, 'printInvoice'])->name('students.invoice');

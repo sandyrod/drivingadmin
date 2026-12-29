@@ -328,3 +328,26 @@
         </div>
     </div>
 
+
+    <!-- ================= PANEL: CONFIGURACIÓN ================= -->
+    <div id="view-configuracion" class="hidden space-y-6 max-w-5xl mx-auto">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+            <div class="px-6 py-5 border-b border-slate-800 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h3 class="text-base font-bold text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-table-columns text-amber-500"></i> {{ __('Columnas del Simulador de Google Sheets') }}
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-1">{{ __('Marca las columnas que se ven en cada hoja. Aplica para todos los usuarios.') }}</p>
+                </div>
+                <div class="flex gap-2">
+                    <button type="button" onclick="showAllSheetColumns()" class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">
+                        <i class="fa-solid fa-eye"></i> {{ __('Mostrar todas') }}
+                    </button>
+                    <button type="button" id="cfg-sheet-save" onclick="saveSheetColumns()" class="px-4 py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-600 disabled:opacity-50">
+                        <i class="fa-solid fa-floppy-disk"></i> {{ __('Guardar') }}
+                    </button>
+                </div>
+            </div>
+            <div id="cfg-sheet-columns" class="p-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+    </div>

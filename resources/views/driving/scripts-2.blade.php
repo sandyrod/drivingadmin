@@ -91,7 +91,12 @@
 
             if (rebuildToolbar) renderDataTableToolbar(cfg, state);
 
+            // Hidden columns (Configuración): left out of the header and of every row
+            const hidden = new Set(cfg.columns.map((c, i) => (c.id && (cfg.hiddenColumns || []).includes(c.id)) ? i : -1).filter(i => i >= 0));
+            const visibleCount = cfg.columns.length - hidden.size;
+
             head.innerHTML = '<tr>' + cfg.columns.map((c, i) => {
+                if (hidden.has(i)) return '';
                 const cls = c.thClass ?? cfg.thClass ?? '';
                 if (!c.value) return `<th class="${cls}">${c.label}</th>`;
                 const active = state.sortCol === i;
@@ -112,12 +117,13 @@
             if (total === 0) {
                 const hasCriteria = state.search || state.dateFrom || state.dateTo || Object.values(state.filters).some(v => v);
                 const msg = hasCriteria ? __('No hay registros que coincidan con la búsqueda o los filtros.') : (cfg.emptyText || __('No hay registros.'));
-                body.innerHTML = `<tr><td colspan="${cfg.columns.length}" class="px-6 py-6 text-center text-xs text-slate-500">${msg}</td></tr>`;
+                body.innerHTML = `<tr><td colspan="${visibleCount}" class="px-6 py-6 text-center text-xs text-slate-500">${msg}</td></tr>`;
             } else {
                 pageRows.forEach(r => {
                     const tr = document.createElement('tr');
                     tr.className = (typeof cfg.rowClass === 'function' ? cfg.rowClass(r) : cfg.rowClass) || '';
                     tr.innerHTML = cfg.row(r);
+                    if (hidden.size) [...tr.children].forEach((td, i) => { if (hidden.has(i)) td.remove(); });
                     body.appendChild(tr);
                 });
             }
@@ -275,6 +281,7 @@
                 pagerId: 'sheet-table-pager',
                 thClass: SHEET_TH,
                 rowClass: 'border-b border-slate-800/20 hover:bg-slate-800/30',
+                hiddenColumns: (sheetHiddenColumns || {})[tab] || [],
             };
 
             if (tab === 'students') return {
@@ -289,17 +296,17 @@
                     { id: 'transmission', label: __('Transmisión'), value: s => s.transmission, format: o => __(o) },
                 ],
                 columns: [
-                    { label: __('A - Estudiante'), value: s => s.name },
-                    { label: __('B - Teléfono'), value: s => s.phone },
-                    { label: __('C - Plan'), value: s => s.plan },
-                    { label: __('D - Costo'), value: s => s.cost },
-                    { label: __('E - Abonado'), value: s => s.paid },
-                    { label: __('F - Deuda'), value: s => s.debt },
-                    { label: __('G - Transmisión'), value: s => s.transmission },
-                    { label: __('H - Estatus'), value: s => s.status },
-                    { label: __('I - ID'), value: s => s.id, sortValue: s => s.db_id },
-                    { label: __('J - Contrato'), value: s => s.contract_number },
-                    { label: __('K - Fecha Reg'), value: s => s.date },
+                    { id: 'name', label: __('A - Estudiante'), value: s => s.name },
+                    { id: 'phone', label: __('B - Teléfono'), value: s => s.phone },
+                    { id: 'plan', label: __('C - Plan'), value: s => s.plan },
+                    { id: 'cost', label: __('D - Costo'), value: s => s.cost },
+                    { id: 'paid', label: __('E - Abonado'), value: s => s.paid },
+                    { id: 'debt', label: __('F - Deuda'), value: s => s.debt },
+                    { id: 'transmission', label: __('G - Transmisión'), value: s => s.transmission },
+                    { id: 'status', label: __('H - Estatus'), value: s => s.status },
+                    { id: 'id', label: __('I - ID'), value: s => s.id, sortValue: s => s.db_id },
+                    { id: 'contract', label: __('J - Contrato'), value: s => s.contract_number },
+                    { id: 'date', label: __('K - Fecha Reg'), value: s => s.date },
                     { label: __('Acción'), thClass: 'px-4 py-3' },
                 ],
                 row: s => `
@@ -344,14 +351,14 @@
                     { id: 'vehicle', label: __('Auto'), value: ins => ins.vehicle },
                 ],
                 columns: [
-                    { label: __('A - ID'), value: ins => ins.id, sortValue: ins => ins.db_id },
-                    { label: __('B - Nombre Instructor'), value: ins => ins.name },
-                    { label: __('C - Licencia Certificado'), value: ins => ins.license_text || ins.license },
-                    { label: __('D - Teléfono'), value: ins => ins.phone },
-                    { label: __('E - Auto Asignado'), value: ins => ins.vehicle },
-                    { label: __('F - Placa'), value: ins => ins.plate },
-                    { label: __('G - Turno Horario'), value: ins => ins.shift },
-                    { label: __('H - Estatus'), value: ins => ins.status },
+                    { id: 'id', label: __('A - ID'), value: ins => ins.id, sortValue: ins => ins.db_id },
+                    { id: 'name', label: __('B - Nombre Instructor'), value: ins => ins.name },
+                    { id: 'license', label: __('C - Licencia Certificado'), value: ins => ins.license_text || ins.license },
+                    { id: 'phone', label: __('D - Teléfono'), value: ins => ins.phone },
+                    { id: 'vehicle', label: __('E - Auto Asignado'), value: ins => ins.vehicle },
+                    { id: 'plate', label: __('F - Placa'), value: ins => ins.plate },
+                    { id: 'shift', label: __('G - Turno Horario'), value: ins => ins.shift },
+                    { id: 'status', label: __('H - Estatus'), value: ins => ins.status },
                     { label: __('Acción'), thClass: 'px-4 py-3' },
                 ],
                 row: ins => `
@@ -394,11 +401,11 @@
                     { id: 'status', label: __('Estatus'), value: v => v.status, format: o => __(o) },
                 ],
                 columns: [
-                    { label: __('A - ID'), value: v => v.id, sortValue: v => v.db_id },
-                    { label: __('B - Marca / Modelo'), value: v => v.brand },
-                    { label: __('C - Placa Patente'), value: v => v.plate },
-                    { label: __('D - Transmisión'), value: v => v.transmission },
-                    { label: __('E - Estatus Operación'), value: v => v.status },
+                    { id: 'id', label: __('A - ID'), value: v => v.id, sortValue: v => v.db_id },
+                    { id: 'brand', label: __('B - Marca / Modelo'), value: v => v.brand },
+                    { id: 'plate', label: __('C - Placa Patente'), value: v => v.plate },
+                    { id: 'transmission', label: __('D - Transmisión'), value: v => v.transmission },
+                    { id: 'status', label: __('E - Estatus Operación'), value: v => v.status },
                     { label: __('Acción'), thClass: 'px-4 py-3' },
                 ],
                 row: v => `
@@ -431,13 +438,13 @@
                     { id: 'public', label: __('Web'), value: r => r.is_public ? 'Pública' : 'Oculta', format: o => __(o) },
                 ],
                 columns: [
-                    { label: __('A - ID'), value: r => r.id, sortValue: r => r.db_id },
-                    { label: __('B - Instructor Evaluado'), value: r => r.instructor },
-                    { label: __('C - Calificación Trato'), value: r => r.rating },
-                    { label: __('D - Calificación Auto'), value: r => r.vehicleRating },
-                    { label: __('E - Comentarios Alumno'), value: r => r.comment },
-                    { label: __('F - Autor'), value: r => r.author_name },
-                    { label: __('G - Publicada en Web'), value: r => r.is_public ? 'Pública' : 'Oculta', thClass: 'px-4 py-3 text-center' },
+                    { id: 'id', label: __('A - ID'), value: r => r.id, sortValue: r => r.db_id },
+                    { id: 'instructor', label: __('B - Instructor Evaluado'), value: r => r.instructor },
+                    { id: 'rating', label: __('C - Calificación Trato'), value: r => r.rating },
+                    { id: 'vehicle_rating', label: __('D - Calificación Auto'), value: r => r.vehicleRating },
+                    { id: 'comment', label: __('E - Comentarios Alumno'), value: r => r.comment },
+                    { id: 'author', label: __('F - Autor'), value: r => r.author_name },
+                    { id: 'public', label: __('G - Publicada en Web'), value: r => r.is_public ? 'Pública' : 'Oculta', thClass: 'px-4 py-3 text-center' },
                 ],
                 row: r => `
                         <td class="${SHEET_TD} text-amber-500 font-bold">${r.id}</td>
@@ -465,13 +472,13 @@
                     { id: 'method', label: __('Método'), value: p => p.payment_method, format: paymentMethodLabel },
                 ],
                 columns: [
-                    { label: __('A - ID'), value: p => p.id, sortValue: p => p.db_id },
-                    { label: __('B - Estudiante'), value: p => p.student_name },
-                    { label: __('C - Fecha Pago'), value: p => p.payment_date },
-                    { label: __('D - Método Pago'), value: p => paymentMethodLabel(p.payment_method) },
-                    { label: __('E - Monto'), value: p => p.amount },
-                    { label: __('F - Deuda Restante'), value: p => p.remaining_debt },
-                    { label: __('G - Notas'), value: p => p.notes, thClass: 'px-4 py-3' },
+                    { id: 'id', label: __('A - ID'), value: p => p.id, sortValue: p => p.db_id },
+                    { id: 'student', label: __('B - Estudiante'), value: p => p.student_name },
+                    { id: 'date', label: __('C - Fecha Pago'), value: p => p.payment_date },
+                    { id: 'method', label: __('D - Método Pago'), value: p => paymentMethodLabel(p.payment_method) },
+                    { id: 'amount', label: __('E - Monto'), value: p => p.amount },
+                    { id: 'remaining_debt', label: __('F - Deuda Restante'), value: p => p.remaining_debt },
+                    { id: 'notes', label: __('G - Notas'), value: p => p.notes, thClass: 'px-4 py-3' },
                 ],
                 row: p => `
                         <td class="${SHEET_TD} text-amber-500 font-bold">${p.id}</td>
@@ -832,3 +839,57 @@
             }
         }
 
+
+        // ---------- Configuración: visible columns of each Google Sheets simulator sheet ----------
+        const SHEET_TABS = [
+            { key: 'students', label: __('Estudiantes') },
+            { key: 'instructors', label: __('Instructores') },
+            { key: 'vehicles', label: __('Vehículos') },
+            { key: 'reviews', label: __('Encuestas Recibidas') },
+            { key: 'payments', label: __('Historial Abonos') },
+        ];
+
+        function renderSheetColumnsSettings() {
+            document.getElementById('cfg-sheet-columns').innerHTML = SHEET_TABS.map(t => {
+                const hidden = (sheetHiddenColumns || {})[t.key] || [];
+                const cols = getSheetTableConfig(t.key).columns.filter(c => c.id);
+                return `
+                    <div class="rounded-xl border border-slate-800 bg-slate-950 p-4" data-sheet="${t.key}">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3"><i class="fa-solid fa-file-lines text-emerald-500"></i> ${esc(t.label)}</p>
+                        <div class="space-y-2">
+                            ${cols.map(c => `
+                                <label class="flex items-center gap-2 text-sm text-slate-300 cursor-pointer select-none">
+                                    <input type="checkbox" class="cfg-col w-4 h-4 accent-amber-500" value="${c.id}" ${hidden.includes(c.id) ? '' : 'checked'}>
+                                    ${esc(c.label)}
+                                </label>`).join('')}
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function showAllSheetColumns() {
+            document.querySelectorAll('#cfg-sheet-columns .cfg-col').forEach(cb => { cb.checked = true; });
+        }
+
+        function saveSheetColumns() {
+            const hidden = {};
+            for (const box of document.querySelectorAll('#cfg-sheet-columns [data-sheet]')) {
+                const boxes = [...box.querySelectorAll('.cfg-col')];
+                if (!boxes.some(cb => cb.checked)) {
+                    const tab = SHEET_TABS.find(t => t.key === box.dataset.sheet);
+                    return showToast(__('Deja al menos una columna visible en :sheet.', { sheet: tab ? tab.label : box.dataset.sheet }), 'warning');
+                }
+                hidden[box.dataset.sheet] = boxes.filter(cb => !cb.checked).map(cb => cb.value);
+            }
+
+            const btn = document.getElementById('cfg-sheet-save');
+            btn.disabled = true;
+            apiRequest('{{ url('settings/sheet-columns') }}', 'PUT', { hidden })
+                .then(res => {
+                    sheetHiddenColumns = res.hidden;
+                    showToast(__('Columnas guardadas.'), 'success');
+                    renderSheetTable();
+                })
+                .catch(err => showToast(err.message, 'warning'))
+                .finally(() => { btn.disabled = false; });
+        }

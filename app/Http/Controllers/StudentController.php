@@ -121,7 +121,10 @@ class StudentController extends Controller
             ->map(fn ($l) => $l->toDashboardArray());
 
         // Pass mapping to view
-        return view('driving', compact('students', 'instructors', 'vehicles', 'reviews', 'payments', 'packages', 'lessons'));
+        // Columns hidden in the Google Sheets simulator (Configuración)
+        $sheetHiddenColumns = \App\Models\Setting::get(\App\Models\Setting::SHEET_HIDDEN_COLUMNS, []);
+
+        return view('driving', compact('students', 'instructors', 'vehicles', 'reviews', 'payments', 'packages', 'lessons', 'sheetHiddenColumns'));
     }
 
     /**

@@ -959,5 +959,12 @@
     "Saldo general (sin factura)": "Saldo general (sin factura)",
     "También se eliminarán :n abono(s) aplicados a esta factura por :amount: :list": "También se eliminarán :n abono(s) aplicados a esta factura por :amount: :list",
     "Aplicado a :number": "Aplicado a :number",
-    "Esa factura no existe o está anulada.": "Esa factura no existe o está anulada."
+    "Esa factura no existe o está anulada.": "Esa factura no existe o está anulada.",
+    "Configuración": "Configuración",
+    "Sistema": "Sistema",
+    "Columnas del Simulador de Google Sheets": "Columnas del Simulador de Google Sheets",
+    "Marca las columnas que se ven en cada hoja. Aplica para todos los usuarios.": "Marca las columnas que se ven en cada hoja. Aplica para todos los usuarios.",
+    "Mostrar todas": "Mostrar todas",
+    "Deja al menos una columna visible en :sheet.": "Deja al menos una columna visible en :sheet.",
+    "Columnas guardadas.": "Columnas guardadas."
 }

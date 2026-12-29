@@ -93,6 +93,13 @@
                     'icon' => 'fa-solid fa-gears',
                     'label' => 'Automatizaciones Script'
                 ],
+                [
+                    'id' => 'configuracion',
+                    'route' => 'configuracion',
+                    'path' => 'configuracion',
+                    'icon' => 'fa-solid fa-sliders',
+                    'label' => 'Configuración'
+                ],
             ];
         @endphp
 
