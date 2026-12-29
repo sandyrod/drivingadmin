@@ -293,7 +293,7 @@
                                     <div class="upload-placeholder flex flex-col items-center gap-1">
                                         <i class="fa-solid fa-id-card text-2xl text-slate-500 group-hover:text-amber-500 transition"></i>
                                         <span class="text-xs text-slate-400 font-medium">{{ __('Subir permiso (frente)') }}</span>
-                                        <span class="text-[10px] text-slate-600">{{ __('JPG, PNG o WEBP (máx. 4MB)') }}</span>
+                                        <span class="text-[10px] text-slate-600">{{ __('JPG, PNG o WEBP (máx. 20MB)') }}</span>
                                     </div>
                                     <img id="lic-front-preview" src="" class="hidden w-full max-h-56 rounded-lg object-contain" alt="{{ __('Permiso (frente)') }}">
                                     <button type="button" onclick="clearUpload(event, 'lic-front-input', 'lic-front-preview', 'lic-front-zone', 'lic-front-base64')"

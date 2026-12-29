@@ -613,7 +613,7 @@
                         <div class="upload-placeholder flex flex-col items-center gap-2">
                             <i class="fa-solid fa-cloud-arrow-up text-2xl text-slate-500 group-hover:text-amber-500 transition"></i>
                             <span class="text-xs text-slate-400 font-medium">{{ __('Subir Foto de Perfil') }}</span>
-                            <span class="text-[10px] text-slate-600">{{ __('JPG, PNG o WEBP (Máx. 4MB)') }}</span>
+                            <span class="text-[10px] text-slate-600">{{ __('JPG, PNG o WEBP (Máx. 20MB)') }}</span>
                         </div>
                         
                         <!-- Preview State -->
@@ -667,7 +667,7 @@
                             <div class="upload-placeholder flex flex-col items-center gap-2">
                                 <i class="fa-solid fa-id-card text-2xl text-slate-500 group-hover:text-amber-500 transition"></i>
                                 <span class="text-xs text-slate-400 font-medium">{{ __('Subir Licencia (Anverso)') }}</span>
-                                <span class="text-[10px] text-slate-600">{{ __('JPG, PNG o WEBP (Máx. 4MB)') }}</span>
+                                <span class="text-[10px] text-slate-600">{{ __('JPG, PNG o WEBP (Máx. 20MB)') }}</span>
                             </div>
                             
                             <!-- Preview -->
@@ -690,7 +690,7 @@
                             <div class="upload-placeholder flex flex-col items-center gap-2">
                                 <i class="fa-solid fa-id-card text-2xl text-slate-500 group-hover:text-amber-500 transition"></i>
                                 <span class="text-xs text-slate-400 font-medium">{{ __('Subir Licencia (Reverso)') }}</span>
-                                <span class="text-[10px] text-slate-600">{{ __('JPG, PNG o WEBP (Máx. 4MB)') }}</span>
+                                <span class="text-[10px] text-slate-600">{{ __('JPG, PNG o WEBP (Máx. 20MB)') }}</span>
                             </div>
                             
                             <!-- Preview -->

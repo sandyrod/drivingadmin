@@ -37,7 +37,7 @@ class ImportStudents extends Command
         $warnings = [];
         $seenEmails = Student::withTrashed()->whereNotNull('email')->pluck('email')
             ->map(fn ($e) => strtolower($e))->flip()->all();
-        $seenPermits = StudentLicense::pluck('license_number')->flip()->all();
+        $seenPermits = StudentLicense::whereNotNull('license_number')->pluck('license_number')->flip()->all();
         $seenContracts = Student::withTrashed()->whereNotNull('contract_number')
             ->pluck('contract_number')->flip()->all();
 

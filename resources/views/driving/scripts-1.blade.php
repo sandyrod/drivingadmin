@@ -29,8 +29,8 @@
         function handleFileSelect(inputElement, previewImgId, containerId, base64HolderId) {
             const file = inputElement.files[0];
             if (file) {
-                if (file.size > 4 * 1024 * 1024) {
-                    showToast(__("La imagen supera los 4MB."), "warning");
+                if (file.size > 20 * 1024 * 1024) {
+                    showToast(__("La imagen supera los 20MB."), "warning");
                     inputElement.value = '';
                     return;
                 }
@@ -41,8 +41,15 @@
                 }
 
                 const reader = new FileReader();
-                reader.onload = function(e) {
-                    const base64 = e.target.result;
+                reader.onload = async function(e) {
+                    let base64;
+                    try {
+                        base64 = await compressImage(e.target.result);
+                    } catch (err) {
+                        showToast(__("No se pudo leer la imagen."), "warning");
+                        inputElement.value = '';
+                        return;
+                    }
                     const img = document.getElementById(previewImgId);
                     img.src = base64;
                     img.classList.remove('hidden');
@@ -56,6 +63,31 @@
                 };
                 reader.readAsDataURL(file);
             }
+        }
+
+        // Phone photos are several MB: shrink them to at most 1600px and re-encode as JPEG
+        // so the request stays well under the server's upload limits (and HEIC/other formats
+        // the browser can decode become a format the server accepts).
+        function compressImage(dataUrl, maxSide = 1600, quality = 0.85) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => {
+                    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+                    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';   // transparent PNG areas would turn black in JPEG
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    const jpeg = canvas.toDataURL('image/jpeg', quality);
+                    // Keep the original if it was already a smaller accepted image
+                    const accepted = /^data:image\/(jpe?g|png|webp);base64,/.test(dataUrl);
+                    resolve(accepted && scale === 1 && dataUrl.length <= jpeg.length ? dataUrl : jpeg);
+                };
+                img.onerror = reject;
+                img.src = dataUrl;
+            });
         }
 
         function clearUpload(event, inputId, previewId, zoneId, base64HolderId) {

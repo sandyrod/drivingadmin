@@ -202,17 +202,17 @@ class StudentController extends Controller
             $student->purchasePackage($package);
             $student->save();
 
-            // Create license/permit if filled
+            // Create license/permit if its number or any of its photos was given
+            // (the photos may be uploaded before the permit number is known)
             $activeLicense = null;
-            if (!empty($validated['license_number'])) {
-                $license_photo_url = $this->saveImage($validated['license_photo'] ?? null, 'licenses', 'lic_front');
-                $license_photo_back_url = $this->saveImage($validated['license_photo_back'] ?? null, 'licenses', 'lic_back');
-
+            $license_photo_url = $this->saveImage($validated['license_photo'] ?? null, 'licenses', 'lic_front');
+            $license_photo_back_url = $this->saveImage($validated['license_photo_back'] ?? null, 'licenses', 'lic_back');
+            if (!empty($validated['license_number']) || $license_photo_url || $license_photo_back_url) {
                 $activeLicense = StudentLicense::create([
                     'student_id' => $student->id,
-                    'license_number' => $validated['license_number'],
-                    'expiration_date' => $validated['expiration_date'],
-                    'license_class' => $validated['license_class'],
+                    'license_number' => $validated['license_number'] ?? null,
+                    'expiration_date' => $validated['expiration_date'] ?? null,
+                    'license_class' => $validated['license_class'] ?? null,
                     'license_photo_url' => $license_photo_url,
                     'license_photo_back_url' => $license_photo_back_url,
                     'is_active' => true,
@@ -389,14 +389,16 @@ class StudentController extends Controller
 
             // Update or create license
             $activeLicense = $student->activeLicense;
-            if (!empty($validated['license_number'])) {
+            $licPhotoVal = $request->input('license_photo');
+            $licPhotoBackVal = $request->input('license_photo_back');
+            // The permit is kept while it has a number or a photo (photos may come before the number)
+            if (!empty($validated['license_number']) || !empty($licPhotoVal) || !empty($licPhotoBackVal)) {
                 // Old inactive rows of this same student with that number would clash with the unique index
-                $student->licenses()->where('license_number', $validated['license_number'])
-                    ->where('is_active', false)->delete();
+                if (!empty($validated['license_number'])) {
+                    $student->licenses()->where('license_number', $validated['license_number'])
+                        ->where('is_active', false)->delete();
+                }
 
-                $licPhotoVal = $request->input('license_photo');
-                $licPhotoBackVal = $request->input('license_photo_back');
-                
                 $license_photo_url = $activeLicense ? $activeLicense->license_photo_url : null;
                 $license_photo_back_url = $activeLicense ? $activeLicense->license_photo_back_url : null;
                 
@@ -428,18 +430,18 @@ class StudentController extends Controller
 
                 if ($activeLicense) {
                     $activeLicense->update([
-                        'license_number' => $validated['license_number'],
-                        'expiration_date' => $validated['expiration_date'],
-                        'license_class' => $validated['license_class'],
+                        'license_number' => $validated['license_number'] ?? null,
+                        'expiration_date' => $validated['expiration_date'] ?? null,
+                        'license_class' => $validated['license_class'] ?? null,
                         'license_photo_url' => $license_photo_url,
                         'license_photo_back_url' => $license_photo_back_url,
                     ]);
                 } else {
                     $activeLicense = StudentLicense::create([
                         'student_id' => $student->id,
-                        'license_number' => $validated['license_number'],
-                        'expiration_date' => $validated['expiration_date'],
-                        'license_class' => $validated['license_class'],
+                        'license_number' => $validated['license_number'] ?? null,
+                        'expiration_date' => $validated['expiration_date'] ?? null,
+                        'license_class' => $validated['license_class'] ?? null,
                         'license_photo_url' => $license_photo_url,
                         'license_photo_back_url' => $license_photo_back_url,
                         'is_active' => true,
